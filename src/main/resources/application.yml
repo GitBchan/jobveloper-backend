@@ -1,1 +1,33 @@
-spring.application.name=backend
+spring:
+  application:
+    name: backend
+
+  ai:
+    openai:
+      api-key: ${OPEN_AI_APIKEY}
+      model: gpt-3.5-turbo
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/${MYSQL_DATABASE}
+    username: ${MYSQL_USER}
+    password: ${MYSQL_PASSWORD}
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+org:
+  nexusscode:
+    openAITTS:
+      tts-endpoint: https://api.openai.com/v1/audio/speech
+    openAIWhisper:
+      whisper-endpoint: https://api.openai.com/v1/audio/transcriptions
