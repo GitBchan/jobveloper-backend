@@ -1,17 +1,22 @@
 package org.nexusscode.backend.survey.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import java.util.HashMap;
-import java.util.Map;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 
 @Getter
-@AllArgsConstructor
+@Setter
 @NoArgsConstructor
+@AllArgsConstructor
+@ToString
 public class SurveyRequestDto {
-    @JsonProperty("answers")
-    private Map<String,Integer> answers= new HashMap<>();
 
+    @JsonProperty("questionNo")
+    private int questionNo;
+
+    @JsonProperty("score")
+    private int score;
 }
