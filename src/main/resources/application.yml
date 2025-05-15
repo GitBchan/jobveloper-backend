@@ -48,4 +48,16 @@ jwt:
   access-token-expire-minutes: 10
   refresh-token-expire-minutes: 1440
 
+management:
+  server:
+    port: 8080
+  endpoints:
+    web:
+      exposure:
+        include: health
+      base-path: /internal-actuator
+  endpoint:
+    health:
+      show-details: never
+
 
