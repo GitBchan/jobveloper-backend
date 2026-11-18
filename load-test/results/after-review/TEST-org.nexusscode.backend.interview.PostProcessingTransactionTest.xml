@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="org.nexusscode.backend.interview.PostProcessingTransactionTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-11-18T13:06:39.886Z" time="0.187">
+  <properties /><testcase name="추가 질문 생성: GPT·TTS 를 트랜잭션 밖에서 호출하고, 결과는 세션에 저장된다" classname="org.nexusscode.backend.interview.PostProcessingTransactionTest" time="0.092" />
+  <testcase name="요약 생성: GPT 를 트랜잭션 밖에서 호출하고, 이전 면접(중간에 그만둔 면접 포함)과 비교해 요약을 저장한다" classname="org.nexusscode.backend.interview.PostProcessingTransactionTest" time="0.095" />
+  <system-out /><system-err /></testsuite>

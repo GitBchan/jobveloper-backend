@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="org.nexusscode.backend.interview.AdviceGenerationTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-11-18T13:06:31.911Z" time="2.42">
+  <properties /><testcase name="GPT 피드백 실패 → 답변 FAILED, 피드백 없음" classname="org.nexusscode.backend.interview.AdviceGenerationTest" time="0.127" />
+  <testcase name="STT 대기 중에는 DB 커넥션을 잡지 않는다 (Hikari 점유 시간·대기 관찰)" classname="org.nexusscode.backend.interview.AdviceGenerationTest" time="1.878" />
+  <testcase name="STT 성공 → 답변 DONE + 피드백 1건 저장" classname="org.nexusscode.backend.interview.AdviceGenerationTest" time="0.085" />
+  <testcase name="STT 시간 초과 → 답변 FAILED" classname="org.nexusscode.backend.interview.AdviceGenerationTest" time="0.079" />
+  <testcase name="STT 실패 → 답변 FAILED (PENDING 에 머물지 않음)" classname="org.nexusscode.backend.interview.AdviceGenerationTest" time="0.079" />
+  <testcase name="저장 트랜잭션이 롤백돼도 FAILED 기록과 transcript 는 남는다" classname="org.nexusscode.backend.interview.AdviceGenerationTest" time="0.083" />
+  <testcase name="같은 평가 이벤트를 다시 받아도 피드백은 1건만 저장된다" classname="org.nexusscode.backend.interview.AdviceGenerationTest" time="0.087" />
+  <system-out>
+HIKARI_MEASURE concurrency=20 sttDelayMs=500 poolSize=10 usageTotalMs=660 usageCount=102 usageAvgMs=6.5 maxActive=10 maxWaiting=11 maxProbeMs=16 elapsedMs=571 done=20
+</system-out><system-err /></testsuite>

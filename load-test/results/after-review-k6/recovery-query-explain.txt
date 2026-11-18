@@ -1,0 +1,1 @@
+1	SIMPLE	interview_answer	NULL	range	idx_interview_answer_status_created	idx_interview_answer_status_created	10	NULL	1	100.00	Using index condition

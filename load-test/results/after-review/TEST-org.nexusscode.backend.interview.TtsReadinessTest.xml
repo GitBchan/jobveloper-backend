@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="org.nexusscode.backend.interview.TtsReadinessTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-11-18T13:06:40.076Z" time="0.655">
+  <properties /><testcase name="캐시가 비어 있으면 질문 조회 뒤 그 세션의 문항이 캐시에 채워진다" classname="org.nexusscode.backend.interview.TtsReadinessTest" time="0.07" />
+  <testcase name="음성이 아직 없는 문항은 재생 가능으로 보이지 않는다" classname="org.nexusscode.backend.interview.TtsReadinessTest" time="0.067" />
+  <testcase name="S3 업로드가 늦으면 끝날 때까지 기다린 뒤 파일명을 돌려준다" classname="org.nexusscode.backend.interview.TtsReadinessTest" time="0.313" />
+  <testcase name="첫 문항 음성 업로드가 실패해도 면접은 시작되고, 그 문항은 ttsReady=false" classname="org.nexusscode.backend.interview.TtsReadinessTest" time="0.129" />
+  <testcase name="S3 업로드가 실패하면 파일명을 돌려주지 않고 예외를 던진다" classname="org.nexusscode.backend.interview.TtsReadinessTest" time="0.003" />
+  <testcase name="음성 준비 전에 캐시에 들어간 문항도 준비가 끝나면 완성된 파일을 돌려준다" classname="org.nexusscode.backend.interview.TtsReadinessTest" time="0.071" />
+  <system-out /><system-err /></testsuite>
