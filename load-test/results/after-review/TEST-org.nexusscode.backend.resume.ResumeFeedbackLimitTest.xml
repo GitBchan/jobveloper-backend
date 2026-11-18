@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="org.nexusscode.backend.resume.ResumeFeedbackLimitTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-11-18T13:11:15.007Z" time="0.699">
+  <properties /><testcase name="PDF: 일반 경로와 같은 한도를 적용 (남은 1회에 2문항 PDF → 거절, AI 호출 없음)" classname="org.nexusscode.backend.resume.ResumeFeedbackLimitTest" time="0.194" />
+  <testcase name="다건: 첨삭 중 실패해 롤백되면 끝나지 않은 AI 호출만큼 돌려준다" classname="org.nexusscode.backend.resume.ResumeFeedbackLimitTest" time="0.081" />
+  <testcase name="단건: 20번째는 허용, 21번째는 거절" classname="org.nexusscode.backend.resume.ResumeFeedbackLimitTest" time="0.068" />
+  <testcase name="다건: 남은 횟수보다 문항이 많으면 AI 를 한 번도 부르지 않고 거절" classname="org.nexusscode.backend.resume.ResumeFeedbackLimitTest" time="0.076" />
+  <testcase name="다건: 남은 횟수 안이면 문항 수만큼 차감" classname="org.nexusscode.backend.resume.ResumeFeedbackLimitTest" time="0.08" />
+  <testcase name="AI 호출이 끝난 뒤 롤백되면 그만큼은 돌려주지 않는다" classname="org.nexusscode.backend.resume.ResumeFeedbackLimitTest" time="0.062" />
+  <testcase name="동시 30건이어도 정확히 20건만 통과" classname="org.nexusscode.backend.resume.ResumeFeedbackLimitTest" time="0.065" />
+  <testcase name="PDF: 첨삭 중 실패하면 예약한 횟수를 돌려준다" classname="org.nexusscode.backend.resume.ResumeFeedbackLimitTest" time="0.07" />
+  <system-out /><system-err /></testsuite>

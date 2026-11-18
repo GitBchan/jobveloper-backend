@@ -1,0 +1,2 @@
+redis GET  [redacted] -> 2
+redis TTL  [redacted] -> -1

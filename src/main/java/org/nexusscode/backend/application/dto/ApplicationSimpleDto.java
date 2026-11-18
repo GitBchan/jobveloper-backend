@@ -2,8 +2,7 @@ package org.nexusscode.backend.application.dto;
 
 import java.time.LocalDateTime;
 import lombok.Getter;
-import org.nexusscode.backend.application.domain.JobApplication;
-import org.nexusscode.backend.resume.domain.Resume;
+import org.nexusscode.backend.resume.domain.ResumeFeedbackStatus;
 
 @Getter
 public class ApplicationSimpleDto {
@@ -15,13 +14,15 @@ public class ApplicationSimpleDto {
     private Long resumeId;
     private String ResumeFeedbackStatus;
 
-    public ApplicationSimpleDto(JobApplication jobApplication, Resume resume) {
-        this.applicationId= jobApplication.getId();
-        this.companyName = jobApplication.getCompanyName();
-        this.jobTitle = jobApplication.getJobTitle();
-        this.experienceLevel = jobApplication.getExperienceLevel();
-        this.createdAt = jobApplication.getCreatedAt();
-        this.resumeId=resume.getId();
-        this.ResumeFeedbackStatus=resume.getFeedbackStatus().getStatus();
+    /** JPQL 생성자 조회용(JobApplicationRepository#findSimplePageByUserId). */
+    public ApplicationSimpleDto(Long applicationId, String companyName, String jobTitle, String experienceLevel,
+        LocalDateTime createdAt, Long resumeId, ResumeFeedbackStatus feedbackStatus) {
+        this.applicationId = applicationId;
+        this.companyName = companyName;
+        this.jobTitle = jobTitle;
+        this.experienceLevel = experienceLevel;
+        this.createdAt = createdAt;
+        this.resumeId = resumeId;
+        this.ResumeFeedbackStatus = feedbackStatus != null ? feedbackStatus.getStatus() : null;
     }
 }

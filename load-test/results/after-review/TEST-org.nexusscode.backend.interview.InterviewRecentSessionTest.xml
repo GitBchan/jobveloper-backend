@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="org.nexusscode.backend.interview.InterviewRecentSessionTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-11-18T13:11:13.388Z" time="0.363">
+  <properties /><testcase name="이어하기: 최신 세션의 첫 미답변 문항으로 연결, 세션이 없으면 404(500 아님)" classname="org.nexusscode.backend.interview.InterviewRecentSessionTest" time="0.097" />
+  <testcase name="최근 면접: 여러 건이면 생성 시각이 가장 늦은 것, 같으면 ID 가 큰 것" classname="org.nexusscode.backend.interview.InterviewRecentSessionTest" time="0.193" />
+  <testcase name="최근 면접: 0건이면 null, 1건이면 그 세션" classname="org.nexusscode.backend.interview.InterviewRecentSessionTest" time="0.072" />
+  <system-out /><system-err /></testsuite>

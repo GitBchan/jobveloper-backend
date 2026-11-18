@@ -1,0 +1,22 @@
+label=before userA=1 userB=2 applicationA=256 sessionA=3
+
+## 1. 남의 면접 조회·삭제
+A 상세 조회(캐시 채움): 200 {"message":"면접 세션 전체 조회 성공","statusCode":200,"result":{"sessionId":3,"title":"A의 첫 면접","totalCount":1,"questions":[{"questionId":4,"questionText":"A만 봐야 하는 질문",
+B가 A 세션 상세 조회:  200 {"message":"면접 세션 전체 조회 성공","statusCode":200,"result":{"sessionId":3,"title":"A의 첫 면접","totalCount":1,"questions":[{"questionId":4,"questionText":"A만 봐야 하는 질문",
+B가 A 세션 삭제:       200 {"message":"면접 세션 삭제","statusCode":200,"result":true}
+B 삭제 요청 뒤 A 세션 DB 존재: 1
+A가 자기 세션 삭제:    200 {"message":"면접 세션 삭제","statusCode":200,"result":true}
+A 삭제 요청 뒤 A 세션 DB 존재: 1
+
+## 8. 이어하기·최근 면접 (A는 세션 2개)
+이어하기 GET /api/interview/256/connection: 500 {"timestamp":"2026-11-18T08:23:19.993+00:00","status":500,"error":"Internal Server Error","path":"/api/interview/256/connection"}
+최근 면접 GET /api/interview/recent:          500 {"timestamp":"2026-11-18T08:23:20.013+00:00","status":500,"error":"Internal Server Error","path":"/api/interview/recent"}
+
+## 4. 토큰 갱신
+갱신 요청(쿠키+유효 access): {"timestamp":"2026-11-18T08:23:20.034+00:00","status":500,"error":"Internal Server Error","path":"/api/member/refresh"} [500]
+
+## 2. 토큰·로그 노출
+no token → 500, garbage token → 500 (2026-11-18 수정 전 jar)
+
+## (추가) 회원정보 수정 — 사용자 C, 수정 전 jar
+로그인: 새 비밀번호 401, 이전 비밀번호 401  → 계정 잠김

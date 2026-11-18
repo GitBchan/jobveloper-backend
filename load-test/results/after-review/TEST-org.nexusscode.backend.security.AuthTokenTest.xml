@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="org.nexusscode.backend.security.AuthTokenTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-11-18T13:11:15.714Z" time="0.976">
+  <properties /><testcase name="인증 실패는 500 이 아니라 ErrorCode 의 상태로 응답 (없음·만료 401, 형식 오류 400)" classname="org.nexusscode.backend.security.AuthTokenTest" time="0.068" />
+  <testcase name="로그인 토큰에 password 가 없어도 보호된 API 가 동작하고, 로그에 해시·토큰·claims 가 남지 않는다" classname="org.nexusscode.backend.security.AuthTokenTest" time="0.194" />
+  <testcase name="만료된 access token 으로 갱신 성공 → 새 쿠키로 다음 갱신 성공 → 이전 쿠키는 거부" classname="org.nexusscode.backend.security.AuthTokenTest" time="0.149" />
+  <testcase name="회원 정보 수정: 이름·비밀번호가 제자리에 저장되고(비밀번호는 해시) 새 비밀번호로 로그인된다" classname="org.nexusscode.backend.security.AuthTokenTest" time="0.369" />
+  <testcase name="만료된 갱신 토큰은 401" classname="org.nexusscode.backend.security.AuthTokenTest" time="0.064" />
+  <testcase name="같은 갱신 토큰으로 동시에 갱신해도, 내려간 갱신 쿠키는 모두 Redis 값과 같다" classname="org.nexusscode.backend.security.AuthTokenTest" time="0.129" />
+  <system-out /><system-err /></testsuite>

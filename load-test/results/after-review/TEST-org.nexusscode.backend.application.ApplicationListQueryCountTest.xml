@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="org.nexusscode.backend.application.ApplicationListQueryCountTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-11-18T13:11:04.948Z" time="1.154">
+  <properties /><testcase name="목록 size=1" classname="org.nexusscode.backend.application.ApplicationListQueryCountTest" time="0.333" />
+  <testcase name="목록 size=10" classname="org.nexusscode.backend.application.ApplicationListQueryCountTest" time="0.155" />
+  <testcase name="목록 size=20" classname="org.nexusscode.backend.application.ApplicationListQueryCountTest" time="0.15" />
+  <testcase name="검색 size=1" classname="org.nexusscode.backend.application.ApplicationListQueryCountTest" time="0.166" />
+  <testcase name="검색 size=10" classname="org.nexusscode.backend.application.ApplicationListQueryCountTest" time="0.176" />
+  <testcase name="검색 size=20" classname="org.nexusscode.backend.application.ApplicationListQueryCountTest" time="0.16" />
+  <system-out /><system-err /></testsuite>

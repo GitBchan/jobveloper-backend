@@ -1,0 +1,44 @@
+
+
+  █ THRESHOLDS 
+
+    checks{phase:measure}
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_duration{phase:measure}
+    ✓ 'p(99)<60000' p(99)=6.16ms
+
+    http_reqs{phase:measure}
+    ✓ 'count>0' count=73040
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 296298  7394.508501/s
+    checks_succeeded...: 100.00% 296298 out of 296298
+    checks_failed......: 0.00%   0 out of 296298
+
+    ✓ status 200
+    ✓ page has 20 items
+    ✓ every item has resumeId
+
+    HTTP
+    http_req_duration..............: avg=3.94ms med=3.84ms p(90)=4.75ms p(95)=5.12ms p(99)=6.05ms max=64.58ms
+      { expected_response:true }...: avg=3.94ms med=3.84ms p(90)=4.75ms p(95)=5.12ms p(99)=6.05ms max=64.58ms
+      { phase:measure }............: avg=4ms    med=3.9ms  p(90)=4.82ms p(95)=5.19ms p(99)=6.16ms max=24.47ms
+    http_req_failed................: 0.00%  0 out of 98767
+    http_reqs......................: 98767  2464.861123/s
+      { phase:measure }............: 73040  1822.809809/s
+
+    EXECUTION
+    iteration_duration.............: avg=4.04ms med=3.94ms p(90)=4.86ms p(95)=5.22ms p(99)=6.17ms max=24.56ms
+    iterations.....................: 98766  2464.836167/s
+    vus............................: 10     min=10         max=10
+    vus_max........................: 20     min=20         max=20
+
+    NETWORK
+    data_received..................: 505 MB 13 MB/s
+    data_sent......................: 44 MB  1.1 MB/s
+
+
+

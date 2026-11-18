@@ -1,0 +1,30 @@
+
+
+  █ THRESHOLDS 
+
+    passed_limiter
+    ✗ 'count<=5' count=20
+
+
+  █ TOTAL RESULTS 
+
+    CUSTOM
+    passed_limiter.................: 20     163.703631/s
+
+    HTTP
+    http_req_duration..............: avg=49.49ms min=42.9ms  med=54.74ms max=58.75ms p(90)=55.1ms  p(95)=55.12ms
+      { expected_response:true }...: avg=58.75ms min=58.75ms med=58.75ms max=58.75ms p(90)=58.75ms p(95)=58.75ms
+    http_req_failed................: 95.23% 20 out of 21
+    http_reqs......................: 21     171.888812/s
+
+    EXECUTION
+    iteration_duration.............: avg=49.43ms min=43.07ms med=49.56ms max=55.65ms p(90)=55.54ms p(95)=55.61ms
+    iterations.....................: 20     163.703631/s
+
+    NETWORK
+    data_received..................: 12 kB  96 kB/s
+    data_sent......................: 12 kB  95 kB/s
+
+
+
+time="2026-11-18T17:16:58+09:00" level=error msg="thresholds on metrics 'passed_limiter' have been crossed"

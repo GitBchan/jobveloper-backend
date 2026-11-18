@@ -7,6 +7,7 @@ import org.nexusscode.backend.interview.dto.InterviewQnADTO;
 import org.nexusscode.backend.interview.dto.InterviewSessionDTO;
 import org.nexusscode.backend.interview.dto.InterviewSessionDetailDto;
 import org.nexusscode.backend.user.domain.User;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -80,23 +81,27 @@ public interface InterviewSessionRepository extends JpaRepository<InterviewSessi
 
     @EntityGraph(attributePaths = {"summary", "questions", "questions.answer"})
     @Query("""
-
-        SELECT s 
+        SELECT s
         FROM InterviewSession s
         WHERE s.application.id = :applicationId
-        ORDER BY s.createdAt DESC
+        ORDER BY s.createdAt DESC, s.id DESC
 """)
     Optional<List<InterviewSession>> findByApplicationId(Long applicationId);
 
+    /** 최신순(생성 시각, 같으면 ID). 가장 최근 1건은 PageRequest.of(0, 1) 로 읽는다. */
     @Query("""
         SELECT new org.nexusscode.backend.interview.dto.InterviewSessionDTO(
             s.id, s.title, s.createdAt
         )
-        from InterviewSession s  
-        join s.application.user u 
-        where u.id = :userId
+        FROM InterviewSession s
+        WHERE s.user.id = :userId
+        ORDER BY s.createdAt DESC, s.id DESC
 """)
-    InterviewSessionDTO findRecentSessionByUserId(Long userId);
+    List<InterviewSessionDTO> findRecentSessionsByUserId(@Param("userId") Long userId, Pageable pageable);
+
+    boolean existsByIdAndUser_Id(Long id, Long userId);
+
+    Optional<InterviewSession> findByIdAndUser_Id(Long id, Long userId);
 
     void deleteAllByUser(User user);
 }

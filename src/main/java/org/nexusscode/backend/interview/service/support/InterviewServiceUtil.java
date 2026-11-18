@@ -327,6 +327,10 @@ public class InterviewServiceUtil {
     }
 
     public static String makeTextFromInterviewQAndA(InterviewQuestion question) {
+        // 중간에 그만둔 면접의 문항은 답변이 없다. 수정 전에는 여기서 NPE 가 나서 다음 면접의 요약이 만들어지지 않았다.
+        if (question.getAnswer() == null) {
+            return "Q: " + question.getQuestionText() + "\n  A: 답변하지 않은 문항입니다." + "\n\n";
+        }
         if (question.getAnswer().getAnswerStatus() == AnswerStatus.DONE){
             return "Q: " + question.getQuestionText() + "\n  A: " + question.getAnswer().getTranscript() + "\n\n";
         } else {

@@ -7,7 +7,10 @@ import lombok.*;
 import org.nexusscode.backend.global.Timestamped;
 import org.nexusscode.backend.interview.dto.InterviewAnswerRequest;
 
+// 재시작 복구가 1분마다 "PENDING 이고 접수 시각이 구간 안" 인 답변을 찾는다.
 @Entity
+@Table(name = "interview_answer",
+        indexes = @Index(name = "idx_interview_answer_status_created", columnList = "answer_status, created_at"))
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
@@ -24,8 +27,9 @@ public class InterviewAnswer extends Timestamped {
     @JsonBackReference("question-answer")
     private InterviewQuestion question;
 
+    // 답변을 지울 때 피드백도 함께 지운다(answer_feedback.answer_id FK).
     @JsonIgnore
-    @OneToOne(mappedBy = "answer", fetch = FetchType.LAZY)
+    @OneToOne(mappedBy = "answer", fetch = FetchType.LAZY, cascade = CascadeType.REMOVE)
     private AnswerFeedback answerFeedback;
 
     private String audioUrl;

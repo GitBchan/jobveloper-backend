@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="org.nexusscode.backend.interview.InterviewStartRateLimitTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-11-18T13:11:13.754Z" time="0.367">
+  <properties /><testcase name="두 번째 요청 뒤에도 TTL 이 유지되고, 6번째는 거절된다" classname="org.nexusscode.backend.interview.InterviewStartRateLimitTest" time="0.089" />
+  <testcase name="기간이 지나면 다시 시작할 수 있다" classname="org.nexusscode.backend.interview.InterviewStartRateLimitTest" time="0.139" />
+  <testcase name="이전 버그로 TTL 이 사라진 키도 다음 요청에서 만료가 다시 걸린다" classname="org.nexusscode.backend.interview.InterviewStartRateLimitTest" time="0.065" />
+  <testcase name="동시 20건이어도 정확히 5건만 통과한다" classname="org.nexusscode.backend.interview.InterviewStartRateLimitTest" time="0.073" />
+  <system-out /><system-err /></testsuite>

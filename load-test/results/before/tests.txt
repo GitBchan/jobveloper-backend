@@ -1,0 +1,13 @@
+# 수정 전 코드에서 새 테스트 실행 (2026-11-18): 20 tests, 16 failed
+HIKARI_MEASURE concurrency=20 sttDelayMs=500 poolSize=10 maxActive=10 maxWaiting=11 maxProbeMs=539 elapsedMs=1054 done=20
+QUERY_COUNT_MEASURE api=list size=1 statements=5
+QUERY_COUNT_MEASURE api=list size=10 statements=23
+QUERY_COUNT_MEASURE api=list size=20 statements=43
+QUERY_COUNT_MEASURE api=search size=1 statements=5
+QUERY_COUNT_MEASURE api=search size=10 statements=23
+QUERY_COUNT_MEASURE api=search size=20 statements=43
+RATE_LIMIT_MEASURE burst=20 passed=20 counter=2 ttl=-1
+RESUME_LIMIT_MEASURE burst=30 passed=24 counter=24
+
+## 실패 목록
+HIKARI_MEASURE(점유 시간 지표 추가 후, 원래 InterviewAsyncService로 재실행) concurrency=20 sttDelayMs=500 poolSize=10 usageTotalMs=10385 usageCount=42 usageAvgMs=247.3 maxActive=10 maxWaiting=11 maxProbeMs=519 elapsedMs=1038 done=20

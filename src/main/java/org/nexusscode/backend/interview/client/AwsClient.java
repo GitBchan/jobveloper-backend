@@ -7,7 +7,6 @@ import lombok.extern.log4j.Log4j2;
 import org.nexusscode.backend.global.exception.CustomException;
 import org.nexusscode.backend.global.exception.ErrorCode;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
@@ -26,7 +25,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 
 @Component
 @RequiredArgsConstructor
@@ -243,25 +241,25 @@ public class AwsClient {
     }
 
 
-    @Async
-    public CompletableFuture<String> uploadTtsAudio(byte[] audioData, String fileName) {
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                String key = aiVoiceUploadPath + "/" + fileName;
+    /**
+     * TTS 음성을 S3 에 올리고, 업로드가 끝난 뒤 돌아온다. 실패하면 S3_UPLOAD_FAILED.
+     * 수정 전에는 @Async + supplyAsync 로 업로드를 맡기고 바로 돌아와서, 호출한 쪽이 업로드 완료 전에 파일명을 저장했다.
+     * 비동기 풀에 다시 맡기지 않는 이유: 같은 풀(core 5)을 STT 폴링(수 분)이 차지하면 업로드가 큐에서 기다리게 된다.
+     */
+    public void putTtsAudio(byte[] audioData, String fileName) {
+        String key = aiVoiceUploadPath + "/" + fileName;
+        try {
+            PutObjectRequest putRequest = PutObjectRequest.builder()
+                    .bucket(bucketName)
+                    .key(key)
+                    .contentType("audio/mpeg")
+                    .build();
 
-                PutObjectRequest putRequest = PutObjectRequest.builder()
-                        .bucket(bucketName)
-                        .key(key)
-                        .contentType("audio/mpeg")
-                        .build();
-
-                s3Client.putObject(putRequest, RequestBody.fromBytes(audioData));
-
-                return String.format("https://%s.s3.amazonaws.com/%s", bucketName, key);
-            } catch (Exception e) {
-                throw new CustomException(ErrorCode.S3_UPLOAD_FAILED);
-            }
-        });
+            s3Client.putObject(putRequest, RequestBody.fromBytes(audioData));
+        } catch (Exception e) {
+            log.error("TTS S3 업로드 실패 - key: {}", key, e);
+            throw new CustomException(ErrorCode.S3_UPLOAD_FAILED);
+        }
     }
 
 

@@ -1,0 +1,46 @@
+
+
+  █ THRESHOLDS 
+
+    checks{phase:measure}
+    ✗ 'rate>0.99' rate=0.00%
+
+    http_req_duration{phase:measure}
+    ✓ 'p(99)<60000' p(99)=22.47ms
+
+    http_reqs{phase:measure}
+    ✓ 'count>0' count=18360
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 48880   1219.793394/s
+    checks_succeeded...: 0.00%   0 out of 48880
+    checks_failed......: 100.00% 48880 out of 48880
+
+    ✗ status 200
+      ↳  0% — ✓ 0 / ✗ 24440
+    ✗ page has 20 items
+      ↳  0% — ✓ 0 / ✗ 24440
+
+    HTTP
+    http_req_duration..............: avg=16.18ms med=15.9ms  p(90)=18.32ms p(95)=19.44ms p(99)=22.35ms max=61.61ms
+      { expected_response:true }...: avg=61.61ms med=61.61ms p(90)=61.61ms p(95)=61.61ms p(99)=61.61ms max=61.61ms
+      { phase:measure }............: avg=16.16ms med=15.86ms p(90)=18.32ms p(95)=19.45ms p(99)=22.47ms max=32.82ms
+    http_req_failed................: 99.99% 24440 out of 24441
+    http_reqs......................: 24441  609.921652/s
+      { phase:measure }............: 18360  458.171168/s
+
+    EXECUTION
+    iteration_duration.............: avg=16.36ms med=16.08ms p(90)=18.51ms p(95)=19.65ms p(99)=22.55ms max=32.98ms
+    iterations.....................: 24440  609.896697/s
+    vus............................: 10     min=10             max=10
+    vus_max........................: 20     min=20             max=20
+
+    NETWORK
+    data_received..................: 13 MB  317 kB/s
+    data_sent......................: 12 MB  293 kB/s
+
+
+
+time="2026-11-18T17:49:47+09:00" level=error msg="thresholds on metrics 'checks{phase:measure}' have been crossed"

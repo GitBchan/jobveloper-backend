@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="org.nexusscode.backend.interview.TtsReadinessTest" tests="4" skipped="0" failures="4" errors="0" timestamp="2026-11-18T12:17:53.360Z" time="0.17">
+  <properties /><testcase name="음성이 아직 없는 문항은 재생 가능으로 보이지 않는다" classname="org.nexusscode.backend.interview.TtsReadinessTest" time="0.075">
+    <failure type="org.opentest4j.AssertionFailedError" /></testcase>
+  <testcase name="S3 업로드가 늦으면 끝날 때까지 기다린 뒤 파일명을 돌려준다" classname="org.nexusscode.backend.interview.TtsReadinessTest" time="0.007">
+    <failure type="java.lang.AssertionError" /></testcase>
+  <testcase name="S3 업로드가 실패하면 파일명을 돌려주지 않고 예외를 던진다" classname="org.nexusscode.backend.interview.TtsReadinessTest" time="0.004">
+    <failure type="java.lang.AssertionError" /></testcase>
+  <testcase name="음성 준비 전에 캐시에 들어간 문항도 준비가 끝나면 완성된 파일을 돌려준다" classname="org.nexusscode.backend.interview.TtsReadinessTest" time="0.082">
+    <failure type="org.opentest4j.AssertionFailedError" /></testcase>
+  <system-out /><system-err /></testsuite>

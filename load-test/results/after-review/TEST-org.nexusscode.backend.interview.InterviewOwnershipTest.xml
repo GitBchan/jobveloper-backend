@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="org.nexusscode.backend.interview.InterviewOwnershipTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-11-18T13:11:12.682Z" time="0.704">
+  <properties /><testcase name="질문 조회·목록·답변 제출·패스·이어하기·구독·보관함 저장 모두 남의 면접이면 404" classname="org.nexusscode.backend.interview.InterviewOwnershipTest" time="0.235" />
+  <testcase name="A 가 상세를 조회해 캐시를 채운 뒤에도 B 에게는 내용이 나가지 않는다" classname="org.nexusscode.backend.interview.InterviewOwnershipTest" time="0.15" />
+  <testcase name="B 의 삭제 요청은 거절되고 A 의 면접은 남는다. A 는 자기 면접을 실제로 지울 수 있다" classname="org.nexusscode.backend.interview.InterviewOwnershipTest" time="0.173" />
+  <testcase name="남의 공고로 면접을 시작하면 404, B 의 계정에 세션이 생기지 않는다" classname="org.nexusscode.backend.interview.InterviewOwnershipTest" time="0.146" />
+  <system-out /><system-err /></testsuite>

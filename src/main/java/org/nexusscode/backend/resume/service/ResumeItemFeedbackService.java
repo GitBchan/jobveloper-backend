@@ -126,11 +126,12 @@ public class ResumeItemFeedbackService {
         if(resumeItem.getResume().getUser()!=user){
             throw new CustomException(ErrorCode.NOT_UNAUTHORIZED_RESUME);
         }
-        resumeFeedbackLimiterService.checkLimit(user.getId());
+        ResumeFeedbackLimiterService.Reservation reservation = resumeFeedbackLimiterService.checkLimit(user.getId());
         resumeItem.updateResumeItem(resumeItemRequestDto);
         resumeItem.updateAiCount();
 
         String feedbackText = createResumeFeedback(resumeItem.getResume().getApplication(),resumeItemRequestDto.getQuestion(),resumeItemRequestDto.getAnswer());
+        reservation.markUsed();
         ResumeItemFeedback feedback = ResumeItemFeedback.builder()
             .resumeItem(resumeItem)
             .feedbackText(feedbackText)
@@ -158,10 +159,9 @@ public class ResumeItemFeedbackService {
 
     public Long getRemainingCount(Long userId) {
         userService.findById(userId);
-        String key = "resume_ai_feedback:" + userId + ":" + LocalDate.now();
-        Number number = (Number) redisTemplate.opsForValue().get(key);
+        Number number = (Number) redisTemplate.opsForValue().get(ResumeFeedbackLimiterService.keyOf(userId));
         long count = (number != null) ? number.longValue() : 0L;
-        long remaining = Math.max(0, 20 - count);
+        long remaining = Math.max(0, ResumeFeedbackLimiterService.DAILY_LIMIT - count);
         return remaining;
     }
 

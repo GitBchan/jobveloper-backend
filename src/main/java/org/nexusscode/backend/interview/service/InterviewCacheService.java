@@ -30,14 +30,22 @@ public class InterviewCacheService {
         return "interview:session:" + sessionId + ":questions";
     }
 
+    /** questions 는 호출한 쪽 트랜잭션에서 이미 읽어 둔 목록이어야 한다(이 메서드는 다른 스레드에서 돈다). */
     @Async
-    public void cacheQuestionsAsync(InterviewSession session) {
-        String key = getQuestionMapKey(session.getId());
+    public void cacheQuestionsAsync(Long sessionId, List<InterviewQuestion> questions) {
+        String key = getQuestionMapKey(sessionId);
 
-        for (InterviewQuestion q : session.getQuestions()) {
+        for (InterviewQuestion q : questions) {
             redisRepository.putHash(key, q.getSeq(), q);
         }
 
+        redisRepository.expire(key, QUESTION_TTL);
+    }
+
+    /** 음성 준비 전 상태로 캐시된 문항을 준비가 끝난 문항으로 바꾼다. */
+    public void refreshQuestion(Long sessionId, InterviewQuestion question) {
+        String key = getQuestionMapKey(sessionId);
+        redisRepository.putHash(key, question.getSeq(), question);
         redisRepository.expire(key, QUESTION_TTL);
     }
 

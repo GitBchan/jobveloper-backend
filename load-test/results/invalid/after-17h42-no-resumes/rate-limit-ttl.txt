@@ -1,0 +1,3 @@
+request#1 status=404 count=1 ttl=86400
+request#2 status=404 count=2 ttl=86400
+request#3 status=404 count=3 ttl=86399

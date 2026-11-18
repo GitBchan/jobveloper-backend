@@ -11,9 +11,14 @@ import org.nexusscode.backend.interview.dto.InterviewAdviceDTO;
 import org.nexusscode.backend.interview.dto.InterviewQnADTO;
 import org.nexusscode.backend.interview.dto.InterviewSessionDTO;
 import org.nexusscode.backend.interview.dto.InterviewSessionDetailDto;
+import org.nexusscode.backend.application.repository.JobApplicationRepository;
 import org.nexusscode.backend.interview.repository.InterviewSessionRepository;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,7 +27,28 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class InterviewSessionService {
 
+    public static final String FULL_DETAIL_CACHE = "interviewFullDetailCache";
+    private static final String SESSION_LIST_CACHE = "interview:sessionList";
+    private static final String SESSION_QNA_CACHE = "interview:sessionQnA";
+
     private final InterviewSessionRepository interviewSessionRepository;
+    private final JobApplicationRepository jobApplicationRepository;
+    private final CacheManager cacheManager;
+
+    /**
+     * 세션 소유자가 아니면 존재 여부도 알려 주지 않도록 404 로 거절한다(보관함 조회와 같은 규칙).
+     */
+    public void verifySessionOwner(Long sessionId, Long userId) {
+        if (sessionId == null || userId == null || !interviewSessionRepository.existsByIdAndUser_Id(sessionId, userId)) {
+            throw new CustomException(ErrorCode.NOT_FOUND);
+        }
+    }
+
+    public void verifyApplicationOwner(Long applicationId, Long userId) {
+        if (applicationId == null || userId == null || !jobApplicationRepository.existsByIdAndUser_Id(applicationId, userId)) {
+            throw new CustomException(ErrorCode.NOT_FOUND_APPLICATION);
+        }
+    }
 
     public InterviewSession createSession(String title, List<InterviewQuestion> questions, JobApplication application, Long userId, GptVoice interviewType) {
         InterviewSession session = InterviewSession.createInterviewSession(application, userId, title, questions, interviewType);
@@ -41,24 +67,6 @@ public class InterviewSessionService {
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
 
         session.addQuestion(questions);
-    }
-
-    public boolean saveSessionToArchive(Long sessionId) {
-        InterviewSession session = interviewSessionRepository.findById(sessionId)
-                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
-
-        session.saveSessionToArchive();
-
-        return true;
-    }
-
-    public boolean deleteSessionFromArchive(Long sessionId) {
-        InterviewSession session = interviewSessionRepository.findById(sessionId)
-                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
-
-        session.deleteSessionToArchive();
-
-        return true;
     }
 
     public Optional<InterviewSession> findById(Long sessionId) {
@@ -87,16 +95,42 @@ public class InterviewSessionService {
         return interviewSessionRepository.findInterviewAdviceBySessionId(sessionId);
     }
 
-    public Boolean deleteSession(Long sessionId) {
-        interviewSessionRepository.deleteById(sessionId);
+    /**
+     * 소유자의 세션만 지운다. 질문·답변·피드백·요약은 엔티티 cascade 로 함께 지워진다.
+     * 지운 세션이 캐시에서 계속 보이지 않도록 관련 캐시도 비운다.
+     */
+    @Transactional
+    public Boolean deleteSession(Long sessionId, Long userId) {
+        InterviewSession session = interviewSessionRepository.findByIdAndUser_Id(sessionId, userId)
+                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
+        Long applicationId = session.getApplication() != null ? session.getApplication().getId() : null;
+
+        interviewSessionRepository.delete(session);
+
+        evict(FULL_DETAIL_CACHE, userId + ":" + sessionId);
+        evict(SESSION_QNA_CACHE, sessionId);
+        if (applicationId != null) {
+            evict(SESSION_LIST_CACHE, applicationId);
+        }
         return true;
+    }
+
+    private void evict(String cacheName, Object key) {
+        Cache cache = cacheManager.getCache(cacheName);
+        if (cache != null) {
+            cache.evict(key);
+        }
     }
 
     public Optional<List<InterviewSession>> findByApplicationId(Long applicationId) {
         return interviewSessionRepository.findByApplicationId(applicationId);
     }
 
+    /** 가장 최근 세션 1건. 세션이 없으면 null(기존 응답 형태 유지). */
     public InterviewSessionDTO findRecentSessionByUserId(Long userId) {
-        return interviewSessionRepository.findRecentSessionByUserId(userId);
+        return interviewSessionRepository.findRecentSessionsByUserId(userId, PageRequest.of(0, 1))
+                .stream()
+                .findFirst()
+                .orElse(null);
     }
 }
