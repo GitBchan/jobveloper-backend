@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.log4j.Log4j2;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.nexusscode.backend.global.exception.CustomException;
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+@Log4j2
 @Service
 @RequiredArgsConstructor
 public class ResumeItemService {
@@ -45,10 +47,13 @@ public class ResumeItemService {
             throw new CustomException(ErrorCode.NOT_UNAUTHORIZED_RESUME);
         }
 
+        // 문항 수만큼 AI 호출 전에 한 번에 차감한다. 모자라면 아무 문항도 첨삭하지 않고 거절한다.
+        // (수정 전에는 루프 안에서 한 건씩 확인해서, 중간에 막히면 앞 문항의 GPT 비용만 쓰고 롤백됐다.)
+        resumeFeedbackLimiterService.reserve(user.getId(), resumeItemRequestDtos.size());
+
         List<ResumeItem> resumeItems = new ArrayList<>();
 
         for (ResumeItemRequestDto resumeItemRequestDto : resumeItemRequestDtos) {
-            resumeFeedbackLimiterService.checkLimit(user.getId());
             ResumeItem resumeItem = ResumeItem.builder()
                 .resume(resume)
                 .question(resumeItemRequestDto.getQuestion())
@@ -165,15 +170,17 @@ public class ResumeItemService {
             document.close();
 
             // 문항별로 분리 (1), 2., ③ 등 다양한 형식 대응
-            String[] sections = text.split("(?=\\n?\\s*(\\d+[.)]|[①-⑩]))");
+            List<String> sections = java.util.Arrays.stream(text.split("(?=\\n?\\s*(\\d+[.)]|[①-⑩]))"))
+                .map(String::trim)
+                .filter(section -> !section.isEmpty())
+                .toList();
+
+            // 일반 등록과 같은 한도·같은 단위(문항 1개 = 1회)로, AI 호출 전에 차감한다.
+            resumeFeedbackLimiterService.reserve(user.getId(), sections.size());
 
             List<ResumeItem> resumeItems = new ArrayList<>();
 
             for (String section : sections) {
-                section = section.trim();
-                if (section.isEmpty()) {
-                    continue;
-                }
 
                 // 줄 나누기
                 String[] lines = section.split("\\R+", 2);
@@ -204,8 +211,10 @@ public class ResumeItemService {
             resumeService.save(resume);
 
             return resumeItems.stream().map(ResumeItemResponseDto::new).toList();
+        } catch (CustomException e) {
+            throw e; // 한도 초과(429) 등은 그대로 전달한다
         } catch (Exception e) {
-            System.out.println("uploading file fails : " + e.getMessage());
+            log.warn("자소서 PDF 처리 실패 - resumeId={}, error={}", resumeId, e.toString());
             throw new CustomException(ErrorCode.UPLOAD_RESUME_FAILURE);
         }
     }

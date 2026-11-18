@@ -158,10 +158,9 @@ public class ResumeItemFeedbackService {
 
     public Long getRemainingCount(Long userId) {
         userService.findById(userId);
-        String key = "resume_ai_feedback:" + userId + ":" + LocalDate.now();
-        Number number = (Number) redisTemplate.opsForValue().get(key);
+        Number number = (Number) redisTemplate.opsForValue().get(ResumeFeedbackLimiterService.keyOf(userId));
         long count = (number != null) ? number.longValue() : 0L;
-        long remaining = Math.max(0, 20 - count);
+        long remaining = Math.max(0, ResumeFeedbackLimiterService.DAILY_LIMIT - count);
         return remaining;
     }
 
