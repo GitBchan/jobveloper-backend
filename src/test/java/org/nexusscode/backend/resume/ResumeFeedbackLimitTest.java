@@ -13,6 +13,8 @@ import org.nexusscode.backend.resume.service.ResumeFeedbackLimiterService;
 import org.nexusscode.backend.resume.service.ResumeItemService;
 import org.nexusscode.backend.support.IntegrationTestSupport;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -47,6 +49,7 @@ class ResumeFeedbackLimitTest extends IntegrationTestSupport {
     @Autowired ResumeFeedbackLimiterService limiter;
     @Autowired ResumeItemService resumeItemService;
     @Autowired ObjectMapper objectMapper;
+    @Autowired PlatformTransactionManager transactionManager;
 
     private String keyOf(TestUser user) {
         return "resume_ai_feedback:" + user.id() + ":" + LocalDate.now();
@@ -147,7 +150,7 @@ class ResumeFeedbackLimitTest extends IntegrationTestSupport {
 
     /** 코드 리뷰 지적: 문항 수만큼 먼저 예약하는데, 중간에 실패해 아무것도 저장되지 않아도 예약한 횟수가 그대로 사라졌다. */
     @Test
-    @DisplayName("다건: 첨삭 중 실패해 롤백되면 예약한 횟수를 돌려준다")
+    @DisplayName("다건: 첨삭 중 실패해 롤백되면 끝나지 않은 AI 호출만큼 돌려준다")
     void batchRefundedWhenFeedbackFails() {
         TestUser user = createUser("resume");
         Long resumeId = resumeIdOf(createApplicationWithResume(user, "회사"));
@@ -157,9 +160,30 @@ class ResumeFeedbackLimitTest extends IntegrationTestSupport {
 
         assertThatThrownBy(() -> resumeItemService.createResumeItems(user.id(), resumeId, items(3)));
 
-        Object used = redisTemplate.opsForValue().get(keyOf(user));
-        assertThat(used == null ? 0L : ((Number) used).longValue()).as("사용 횟수").isZero();
+        // 1번 문항 AI 호출은 끝났으므로 1회는 남기고, 실패한 2번·호출하지 않은 3번 몫(2회)은 돌려준다
+        assertThat(((Number) redisTemplate.opsForValue().get(keyOf(user))).longValue()).as("사용 횟수").isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM resume_items WHERE resume_id = ?", Integer.class, resumeId)).isZero();
+    }
+
+    /**
+     * 보안 리뷰 지적: 롤백되면 예약 전체를 돌려주면, AI 호출을 다 쓴 뒤 마지막 단계에서 일부러 실패를 일으켜
+     * 횟수를 돌려받는 식으로 비용을 쓸 수 있다. 끝난 AI 호출은 롤백돼도 돌려주지 않는다.
+     */
+    @Test
+    @DisplayName("AI 호출이 끝난 뒤 롤백되면 그만큼은 돌려주지 않는다")
+    void completedCallsAreNotRefunded() {
+        TestUser user = createUser("resume");
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+
+        tx.executeWithoutResult(status -> {
+            ResumeFeedbackLimiterService.Reservation reservation = limiter.reserve(user.id(), 3);
+            reservation.markUsed();
+            reservation.markUsed();
+            reservation.markUsed();
+            status.setRollbackOnly(); // AI 호출 3번이 끝난 뒤 저장 단계에서 실패한 상황
+        });
+
+        assertThat(((Number) redisTemplate.opsForValue().get(keyOf(user))).longValue()).isEqualTo(3);
     }
 
     @Test

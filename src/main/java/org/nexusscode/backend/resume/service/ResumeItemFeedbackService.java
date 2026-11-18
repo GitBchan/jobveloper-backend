@@ -126,11 +126,12 @@ public class ResumeItemFeedbackService {
         if(resumeItem.getResume().getUser()!=user){
             throw new CustomException(ErrorCode.NOT_UNAUTHORIZED_RESUME);
         }
-        resumeFeedbackLimiterService.checkLimit(user.getId());
+        ResumeFeedbackLimiterService.Reservation reservation = resumeFeedbackLimiterService.checkLimit(user.getId());
         resumeItem.updateResumeItem(resumeItemRequestDto);
         resumeItem.updateAiCount();
 
         String feedbackText = createResumeFeedback(resumeItem.getResume().getApplication(),resumeItemRequestDto.getQuestion(),resumeItemRequestDto.getAnswer());
+        reservation.markUsed();
         ResumeItemFeedback feedback = ResumeItemFeedback.builder()
             .resumeItem(resumeItem)
             .feedbackText(feedbackText)

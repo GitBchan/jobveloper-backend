@@ -29,7 +29,7 @@ ONLY=list ./load-test/measure.sh <label>   # 공고 목록만
 | `after-remaining/` | 2차 수정 후 전체 통합 테스트(54개) 결과 |
 | `after-remaining-k6/` | 2차 수정 후 k6 재측정(회귀 확인) + 실제 앱에서 재시작 복구 확인(`advice-recovery-e2e.txt`) |
 | `before-review/` | 코드 리뷰 지적 9건을 고치기 전에 새 테스트를 돌린 결과 |
-| `after-review/` | 코드 리뷰 반영 후 전체 통합 테스트(63개) 결과 |
+| `after-review/` | 코드 리뷰·보안 리뷰 반영 후 전체 통합 테스트(64개) 결과 |
 | `after-review-k6/` | 코드 리뷰 반영 후 면접 시작 한도 k6 재확인 + 복구 조회 EXPLAIN |
 | `invalid/` | 시드 오류(자소서 0건)로 무효 처리한 측정 |
 

@@ -49,7 +49,8 @@ public class ResumeItemService {
 
         // 문항 수만큼 AI 호출 전에 한 번에 차감한다. 모자라면 아무 문항도 첨삭하지 않고 거절한다.
         // (수정 전에는 루프 안에서 한 건씩 확인해서, 중간에 막히면 앞 문항의 GPT 비용만 쓰고 롤백됐다.)
-        resumeFeedbackLimiterService.reserve(user.getId(), resumeItemRequestDtos.size());
+        ResumeFeedbackLimiterService.Reservation reservation =
+            resumeFeedbackLimiterService.reserve(user.getId(), resumeItemRequestDtos.size());
 
         List<ResumeItem> resumeItems = new ArrayList<>();
 
@@ -65,6 +66,7 @@ public class ResumeItemService {
             String feedbackText = resumeItemFeedbackService.createResumeFeedback(
                 resume.getApplication(), resumeItemRequestDto.getQuestion(),
                 resumeItemRequestDto.getAnswer());
+            reservation.markUsed(); // AI 호출이 끝났다 → 이후에 롤백돼도 이 1회는 돌려주지 않는다
             ResumeItemFeedback feedback = ResumeItemFeedback.builder()
                 .resumeItem(resumeItem)
                 .feedbackText(feedbackText)
@@ -87,7 +89,7 @@ public class ResumeItemService {
         if(resume.getUser()!=user){
             throw new CustomException(ErrorCode.NOT_UNAUTHORIZED_RESUME);
         }
-        resumeFeedbackLimiterService.checkLimit(user.getId());
+        ResumeFeedbackLimiterService.Reservation reservation = resumeFeedbackLimiterService.checkLimit(user.getId());
 
         ResumeItem resumeItem = ResumeItem.builder()
             .resume(resume)
@@ -99,6 +101,7 @@ public class ResumeItemService {
         String feedbackText = resumeItemFeedbackService.createResumeFeedback(
             resume.getApplication(), resumeItemRequestDto.getQuestion(),
             resumeItemRequestDto.getAnswer());
+        reservation.markUsed();
         ResumeItemFeedback feedback = ResumeItemFeedback.builder()
             .resumeItem(resumeItem)
             .feedbackText(feedbackText)
@@ -176,7 +179,8 @@ public class ResumeItemService {
                 .toList();
 
             // 일반 등록과 같은 한도·같은 단위(문항 1개 = 1회)로, AI 호출 전에 차감한다.
-            resumeFeedbackLimiterService.reserve(user.getId(), sections.size());
+            ResumeFeedbackLimiterService.Reservation reservation =
+                resumeFeedbackLimiterService.reserve(user.getId(), sections.size());
 
             List<ResumeItem> resumeItems = new ArrayList<>();
 
@@ -198,6 +202,7 @@ public class ResumeItemService {
 
                 String feedbackText = resumeItemFeedbackService.createResumeFeedback(
                     resume.getApplication(), question, answer);
+                reservation.markUsed();
                 ResumeItemFeedback feedback = ResumeItemFeedback.builder()
                     .resumeItem(resumeItem)
                     .feedbackText(feedbackText)
