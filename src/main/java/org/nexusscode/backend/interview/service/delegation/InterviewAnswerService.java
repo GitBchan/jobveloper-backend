@@ -8,6 +8,7 @@ import org.nexusscode.backend.interview.domain.InterviewAnswer;
 import org.nexusscode.backend.interview.domain.InterviewQuestion;
 import org.nexusscode.backend.interview.dto.InterviewAnswerRequest;
 import org.nexusscode.backend.interview.repository.InterviewAnswerRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
@@ -22,6 +23,9 @@ public class InterviewAnswerService {
 
         try {
             return interviewAnswerRepository.save(answer).getId();
+        } catch (DataIntegrityViolationException e) {
+            // question_id unique 제약: 다른 요청이 먼저 이 질문의 답변을 확정했다
+            throw new CustomException(ErrorCode.ANSWER_ALREADY_EXISTS);
         } catch (Exception e) {
             throw new CustomException(ErrorCode.ANSWER_SAVE_FAILED);
         }
@@ -32,6 +36,9 @@ public class InterviewAnswerService {
 
         try {
             return interviewAnswerRepository.save(answer).getId();
+        } catch (DataIntegrityViolationException e) {
+            // question_id unique 제약: 다른 요청이 먼저 이 질문의 답변을 확정했다
+            throw new CustomException(ErrorCode.ANSWER_ALREADY_EXISTS);
         } catch (Exception e) {
             throw new CustomException(ErrorCode.ANSWER_SAVE_FAILED);
         }

@@ -4,21 +4,22 @@ import org.nexusscode.backend.interview.dto.*;
 
 import java.util.List;
 
+/**
+ * 세션·질문·답변을 다루는 메서드는 모두 로그인한 사용자 ID(userId)를 받아 소유권을 확인한 뒤 동작한다.
+ */
 public interface InterviewService {
 
     Long startInterview(InterviewStartRequest request, Long userId);
 
-    List<InterviewSessionDTO> getList(Long applicationId);
+    List<InterviewSessionDTO> getList(Long applicationId, Long userId);
 
-    QuestionAndHintDTO getQuestion(Long sessionId, Integer seq);
+    QuestionAndHintDTO getQuestion(Long sessionId, Integer seq, Long userId);
 
     Long submitAnswer(InterviewAnswerRequest request, Long userId);
 
-    InterviewAllSessionDTO getFullSessionDetail(Long sessionId);
+    InterviewAllSessionDTO getFullSessionDetail(Long sessionId, Long userId);
 
-    boolean saveSessionToArchive(Long sessionId);
-
-    boolean deleteSessionToArchive(Long sessionId);
+    void verifySessionOwner(Long sessionId, Long userId);
 
     String getUserVoicePreSignUrl(String fileName);
 
@@ -28,9 +29,9 @@ public interface InterviewService {
 
     String getUserVoicePutPreSignUrl(String fileName);
 
-    Boolean deleteSession(Long sessionId);
+    Boolean deleteSession(Long sessionId, Long userId);
 
-    InterviewRecentSessionDTO getRecentSession(Long applicationId);
+    InterviewRecentSessionDTO getRecentSession(Long applicationId, Long userId);
 
     InterviewSessionDTO getRecentInterviewSessionByUserId(Long userId);
 

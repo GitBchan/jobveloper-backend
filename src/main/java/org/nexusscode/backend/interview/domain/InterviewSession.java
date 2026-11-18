@@ -49,8 +49,9 @@ public class InterviewSession extends Timestamped {
     @JsonManagedReference("session-question")
     private List<InterviewQuestion> questions = new ArrayList<>();
 
+    // 세션을 지울 때 요약도 함께 지운다(없으면 interview_summary.session_id FK 때문에 삭제가 실패한다).
     @JsonIgnore
-    @OneToOne(mappedBy = "session", fetch = FetchType.LAZY)
+    @OneToOne(mappedBy = "session", fetch = FetchType.LAZY, cascade = CascadeType.REMOVE)
     private InterviewSummary summary;
 
     public static InterviewSession createInterviewSession(

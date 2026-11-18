@@ -39,7 +39,7 @@ public class InterviewController {
     @GetMapping("/{sessionId}/question")
     public ResponseEntity<CommonResponse<QuestionAndHintDTO>> getQuestion(
             @PathVariable Long sessionId, @RequestParam Integer seq, @RequestHeader Long userId) {
-        QuestionAndHintDTO result = interviewService.getQuestion(sessionId, seq);
+        QuestionAndHintDTO result = interviewService.getQuestion(sessionId, seq, userId);
 
         return ResponseEntity.ok(new CommonResponse<>("질문 조회 성공", 200, result));
     }
@@ -48,7 +48,7 @@ public class InterviewController {
     @PreAuthorize("#userId == principal.userId")
     @GetMapping("/list")
     public ResponseEntity<CommonResponse<List<InterviewSessionDTO>>> list(@RequestParam Long applicationId, @RequestHeader Long userId) {
-        return ResponseEntity.ok(new CommonResponse<>("면접 세션 리스트 조회 성공", 200, interviewService.getList(applicationId)));
+        return ResponseEntity.ok(new CommonResponse<>("면접 세션 리스트 조회 성공", 200, interviewService.getList(applicationId, userId)));
     }
 
     @Operation(summary = "답변 저장")
@@ -101,28 +101,29 @@ public class InterviewController {
     @PreAuthorize("#userId == principal.userId")
     @GetMapping("/{sessionId}/detail")
     public ResponseEntity<CommonResponse<InterviewAllSessionDTO>> getFullSessionDetails(@PathVariable Long sessionId, @RequestHeader Long userId) {
-        return ResponseEntity.ok(new CommonResponse<>("면접 세션 전체 조회 성공", 200, interviewService.getFullSessionDetail(sessionId)));
+        return ResponseEntity.ok(new CommonResponse<>("면접 세션 전체 조회 성공", 200, interviewService.getFullSessionDetail(sessionId, userId)));
     }
 
     @Operation(summary = "면접 세션 삭제")
     @PreAuthorize("#userId == principal.userId")
     @DeleteMapping("/{sessionId}/delete")
     public ResponseEntity<CommonResponse<Boolean>> deleteSession(@PathVariable Long sessionId, @RequestParam Long userId) {
-        return ResponseEntity.ok(new CommonResponse<>("면접 세션 삭제", 200, interviewService.deleteSession(sessionId)));
+        return ResponseEntity.ok(new CommonResponse<>("면접 세션 삭제", 200, interviewService.deleteSession(sessionId, userId)));
     }
 
     @Operation(summary = "면접 요약 후처리를 위한 sse 커넥션")
     @PreAuthorize("#userId == principal.userId")
     @GetMapping("/subscribe/{sessionId}")
     public ResponseEntity<CommonResponse<SseEmitter>> subscribe(@PathVariable Long sessionId, @RequestHeader Long userId) {
+        interviewService.verifySessionOwner(sessionId, userId);
         return ResponseEntity.ok(new CommonResponse<>("sse 커넥션", 200, notifier.register(sessionId)));
     }
 
     @Operation(summary = "최근 면접 세션 부여를 위한 메서드")
     @PreAuthorize("#userId == principal.userId")
-    @GetMapping("/{application}/connection")
+    @GetMapping("/{applicationId}/connection")
     public ResponseEntity<CommonResponse<InterviewRecentSessionDTO>> getConnection(@PathVariable Long applicationId, @RequestHeader Long userId) {
-        return ResponseEntity.ok(new CommonResponse<>("최근 면접 세션 재연결", 200, interviewService.getRecentSession(applicationId)));
+        return ResponseEntity.ok(new CommonResponse<>("최근 면접 세션 재연결", 200, interviewService.getRecentSession(applicationId, userId)));
     }
 
     @Operation(summary = "가장 최근 면접 호출")

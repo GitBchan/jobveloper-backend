@@ -41,6 +41,13 @@ public class InterviewCacheService {
         redisRepository.expire(key, QUESTION_TTL);
     }
 
+    /** 음성 준비 전 상태로 캐시된 문항을 준비가 끝난 문항으로 바꾼다. */
+    public void refreshQuestion(Long sessionId, InterviewQuestion question) {
+        String key = getQuestionMapKey(sessionId);
+        redisRepository.putHash(key, question.getSeq(), question);
+        redisRepository.expire(key, QUESTION_TTL);
+    }
+
     public Optional<InterviewQuestion> getCachedQuestionBySeq(Long sessionId, int seq) {
         return redisRepository.getHash(getQuestionMapKey(sessionId), String.valueOf(seq), InterviewQuestion.class);
     }

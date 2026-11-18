@@ -24,8 +24,9 @@ public class InterviewAnswer extends Timestamped {
     @JsonBackReference("question-answer")
     private InterviewQuestion question;
 
+    // 답변을 지울 때 피드백도 함께 지운다(answer_feedback.answer_id FK).
     @JsonIgnore
-    @OneToOne(mappedBy = "answer", fetch = FetchType.LAZY)
+    @OneToOne(mappedBy = "answer", fetch = FetchType.LAZY, cascade = CascadeType.REMOVE)
     private AnswerFeedback answerFeedback;
 
     private String audioUrl;

@@ -28,7 +28,7 @@ public class InterviewStorageController {
     @PreAuthorize("#userId == principal.userId")
     @PostMapping("/save/{sessionId}")
     public ResponseEntity<CommonResponse<Long>> saveStorageSession(@PathVariable Long sessionId, @RequestHeader Long userId) {
-        InterviewAllSessionDTO fullSessionDetail = interviewService.getFullSessionDetail(sessionId);
+        InterviewAllSessionDTO fullSessionDetail = interviewService.getFullSessionDetail(sessionId, userId);
         return ResponseEntity.ok(new CommonResponse<>("면접 세션 보관함에 저장", 200, boxService.create(userId, fullSessionDetail)));
     }
 
