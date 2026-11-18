@@ -46,7 +46,8 @@ aws:
 
 
 jwt:
-  secret: ${JWT_SECRET}
+  # 서명키는 저장소에 두지 않는다. 운영: Parameter Store /myapp/jwt.secret, 로컬: 환경변수 JWT_SECRET 또는 .env 의 jwt.secret
+  secret: ${jwt.secret}
   access-token-expire-minutes: 10
   refresh-token-expire-minutes: 1440
 

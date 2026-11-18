@@ -29,6 +29,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -55,6 +57,13 @@ public class UserService {
     @Value("${oauth.kakao.auth-uri}")
     private String kakaoAuthUri;
 
+    // 테스트에서 가짜 카카오 서버로 바꿀 수 있게 설정값으로 둔다(기본값은 기존 주소).
+    @Value("${oauth.kakao.token-uri:https://kauth.kakao.com/oauth/token}")
+    private String kakaoTokenUri;
+
+    @Value("${oauth.kakao.user-info-uri:https://kapi.kakao.com/v2/user/me}")
+    private String kakaoUserInfoUri;
+
     public void signup(UserRequestDto userRequestDto) {
         if (isEmailDuplicate(userRequestDto.getEmail())) {
             throw new CustomException(ErrorCode.EMAIL_EXIST);
@@ -62,8 +71,6 @@ public class UserService {
         DevType devType = DevType.from(userRequestDto.getDevType());
         ExperienceLevel experienceLevel = ExperienceLevel.from(userRequestDto.getExperienceLevel());
 
-        System.out.println(devType);
-        System.out.println(experienceLevel);
         User user = User.builder()
                 .email(userRequestDto.getEmail())
                 .password(passwordEncoder.encode(userRequestDto.getPassword()))
@@ -89,14 +96,15 @@ public class UserService {
     public void modifyUser(UserModifyDTO userModifyDTO) {
         User user = userRepository.findByEmail(userModifyDTO.getEmail()).orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND_USER));
 
-        user.change(userModifyDTO.getName(), userModifyDTO.getPassword());
+        // change(password, name) 순서. 비밀번호는 가입과 같이 인코딩해서 저장하고, 비어 있으면 기존 값을 유지한다.
+        String rawPassword = userModifyDTO.getPassword();
+        String password = (rawPassword == null || rawPassword.isBlank()) ? user.getPassword() : passwordEncoder.encode(rawPassword);
+        user.change(password, userModifyDTO.getName());
     }
 
     public UserDTO getKakaoMember(String accessToken) {
         KakaoAccount kakaoAccount = getEmailFromKakaoAccessToken(accessToken);
         String email = kakaoAccount.getEmail();
-
-        log.info("email: " + email);
 
         Optional<User> result = userRepository.findByEmail(email);
 
@@ -106,7 +114,9 @@ public class UserService {
             return userDTO;
         }
 
-        User socialMember = makeSocialUser(email, kakaoAccount.getProfile().getNickname());
+        // 프로필 제공에 동의하지 않은 사용자는 profile 이 없다(수정 전에는 NPE → 500).
+        String nickname = kakaoAccount.getProfile() != null ? kakaoAccount.getProfile().getNickname() : null;
+        User socialMember = makeSocialUser(email, nickname);
 
         userRepository.save(socialMember);
 
@@ -118,9 +128,8 @@ public class UserService {
     private User makeSocialUser(String email, String nickname) {
         String tempPassword = makeTempPassword();
 
-        log.info("tempPassword: " + tempPassword);
 
-        String name = nickname.isEmpty() ? "소셜회원" : nickname;
+        String name = (nickname == null || nickname.isBlank()) ? "소셜회원" : nickname;
 
         User user = User.builder()
                 .email(email)
@@ -157,7 +166,7 @@ public class UserService {
     }
 
     public KakaoAccount getEmailFromKakaoAccessToken(String accessToken) {
-        String kakaoGetUserURL = "https://kapi.kakao.com/v2/user/me";
+        String kakaoGetUserURL = kakaoUserInfoUri;
 
         if (accessToken == null || accessToken.isBlank()) {
             throw new CustomException(ErrorCode.TOKEN_INVALID);
@@ -168,12 +177,21 @@ public class UserService {
         headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        ResponseEntity<KakaoUserResponse> response = new RestTemplate().exchange(
-                kakaoGetUserURL,
-                HttpMethod.GET,
-                entity,
-                KakaoUserResponse.class
-        );
+        ResponseEntity<KakaoUserResponse> response;
+        try {
+            response = new RestTemplate().exchange(
+                    kakaoGetUserURL,
+                    HttpMethod.GET,
+                    entity,
+                    KakaoUserResponse.class
+            );
+        } catch (HttpClientErrorException e) {
+            log.warn("카카오 사용자 정보 요청 거절 - status: {}", e.getStatusCode());
+            throw new CustomException(ErrorCode.KAKAO_AUTH_FAILED);
+        } catch (RestClientException e) {
+            log.error("카카오 사용자 정보 요청 실패", e);
+            throw new CustomException(ErrorCode.KAKAO_USER_FETCH_FAILED);
+        }
 
         KakaoUserResponse userResponse = response.getBody();
 
@@ -206,11 +224,21 @@ public class UserService {
 
         HttpEntity<MultiValueMap<String, String>> tokenRequest = new HttpEntity<>(params, headers);
 
-        ResponseEntity<KakaoTokenResponse> response = restTemplate.postForEntity(
-                "https://kauth.kakao.com/oauth/token",
-                tokenRequest,
-                KakaoTokenResponse.class
-        );
+        ResponseEntity<KakaoTokenResponse> response;
+        try {
+            response = restTemplate.postForEntity(
+                    kakaoTokenUri,
+                    tokenRequest,
+                    KakaoTokenResponse.class
+            );
+        } catch (HttpClientErrorException e) {
+            // 만료됐거나 이미 쓴 인가 코드(invalid_grant 등). 수정 전에는 예외가 그대로 올라가 500 이었다.
+            log.warn("카카오 토큰 발급 거절 - status: {}", e.getStatusCode());
+            throw new CustomException(ErrorCode.KAKAO_AUTH_FAILED);
+        } catch (RestClientException e) {
+            log.error("카카오 토큰 발급 요청 실패", e);
+            throw new CustomException(ErrorCode.KAKAO_USER_FETCH_FAILED);
+        }
 
         if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
             throw new CustomException(ErrorCode.KAKAO_USER_FETCH_FAILED);

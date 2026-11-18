@@ -63,8 +63,6 @@ public class UserController {
     @PutMapping("/modify")
     public ResponseEntity<CommonResponse<TokenResponseDTO>> modify(@RequestBody UserModifyDTO memberModifyDTO,
                                                                    @AuthenticationPrincipal UserDTO userDTO) {
-        log.info("member modify: {}", memberModifyDTO);
-
         userService.modifyUser(memberModifyDTO);
 
         userDTO.update(memberModifyDTO.getPassword(), memberModifyDTO.getName());
@@ -74,7 +72,7 @@ public class UserController {
         String newAccessToken = jwtProvider.generateAccessToken(claims);
         String newRefreshToken = jwtProvider.generateRefreshToken(claims);
 
-        String userId = (String) claims.get("userId");
+        String userId = String.valueOf(claims.get("userId"));
         String name = (String) claims.get("name");
         redisRefreshTokenRepository.saveRefreshToken(userId, newRefreshToken, Duration.ofDays(1));
 
@@ -104,7 +102,7 @@ public class UserController {
         String jwtAccessToken = jwtProvider.generateAccessToken(claims);
         String jwtRefreshToken = jwtProvider.generateRefreshToken(claims);
 
-        String userId = (String) claims.get("userId");
+        String userId = String.valueOf(claims.get("userId"));
         String name = (String) claims.get("name");
         redisRefreshTokenRepository.saveRefreshToken(userId, jwtRefreshToken, Duration.ofDays(1));
 

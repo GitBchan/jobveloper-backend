@@ -1,0 +1,167 @@
+package org.nexusscode.backend.security;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.security.Keys;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.nexusscode.backend.security.jwt.JwtProperties;
+import org.nexusscode.backend.security.repository.RedisRefreshTokenRepository;
+import org.nexusscode.backend.support.IntegrationTestSupport;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 2번: 토큰·로그에 비밀번호·토큰이 남지 않는다.
+ * 4번: 만료된 access token 을 갱신할 수 있고, 갱신 토큰 교체 뒤 이전 쿠키는 거부된다. 인증 실패는 500 이 아니라 401.
+ * (추가) 회원 정보 수정이 비밀번호를 평문으로 이름 칸에 넣던 문제.
+ */
+@ExtendWith(OutputCaptureExtension.class)
+class AuthTokenTest extends IntegrationTestSupport {
+
+    @Autowired ObjectMapper objectMapper;
+    @Autowired JwtProperties jwtProperties;
+    @Autowired RedisRefreshTokenRepository refreshTokenRepository;
+
+    record Login(String accessToken, String refreshToken) {}
+
+    private Login login(String email, String password) throws Exception {
+        MockHttpServletResponse res = mockMvc.perform(post("/api/user/login").param("username", email).param("password", password))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        return new Login(objectMapper.readTree(res.getContentAsString()).get("accessToken").asText(), refreshCookieOf(res));
+    }
+
+    private static String refreshCookieOf(MockHttpServletResponse res) {
+        String header = res.getHeader(HttpHeaders.SET_COOKIE);
+        if (header == null || !header.startsWith("refreshToken=")) return null;
+        return header.substring("refreshToken=".length(), header.indexOf(';'));
+    }
+
+    private JsonNode payloadOf(String jwt) throws Exception {
+        return objectMapper.readTree(Base64.getUrlDecoder().decode(jwt.split("\\.")[1]));
+    }
+
+    private String expiredToken(TestUser user) {
+        Map<String, Object> claims = new HashMap<>(user.principal().getClaims());
+        Instant past = Instant.now().minus(Duration.ofHours(2));
+        return Jwts.builder().setClaims(claims)
+                .setIssuedAt(Date.from(past)).setExpiration(Date.from(past.plus(Duration.ofMinutes(10))))
+                .signWith(Keys.hmacShaKeyFor(jwtProperties.getSecret().getBytes(StandardCharsets.UTF_8)), SignatureAlgorithm.HS256)
+                .compact();
+    }
+
+    private MockHttpServletResponse refresh(String accessToken, String refreshCookie) throws Exception {
+        return mockMvc.perform(post("/api/member/refresh")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .cookie(new Cookie("refreshToken", refreshCookie)))
+                .andReturn().getResponse();
+    }
+
+    private int callProtected(TestUser user, String accessToken) throws Exception {
+        return mockMvc.perform(get("/api/interview/rate-limit").header("Authorization", "Bearer " + accessToken).header("userId", user.id()))
+                .andReturn().getResponse().getStatus();
+    }
+
+    @Test
+    @DisplayName("로그인 토큰에 password 가 없어도 보호된 API 가 동작하고, 로그에 해시·토큰·claims 가 남지 않는다")
+    void tokenHasNoPasswordAndLogsAreClean(CapturedOutput output) throws Exception {
+        TestUser user = createUser("auth");
+        Login login = login(user.email(), PASSWORD);
+
+        JsonNode payload = payloadOf(login.accessToken());
+        assertThat(payload.has("password")).isFalse();
+        assertThat(payload.get("userId").asLong()).isEqualTo(user.id());
+
+        assertThat(callProtected(user, login.accessToken())).isEqualTo(200);
+
+        String passwordHash = jdbc.queryForObject("SELECT password FROM user WHERE id = ?", String.class, user.id());
+        assertThat(output.getAll())
+                .doesNotContain(passwordHash)
+                .doesNotContain(login.accessToken())
+                .doesNotContain(login.refreshToken())
+                .doesNotContain("JWT Claims");
+    }
+
+    @Test
+    @DisplayName("인증 실패는 500 이 아니라 ErrorCode 의 상태로 응답 (없음·만료 401, 형식 오류 400)")
+    void authFailuresAreNot500() throws Exception {
+        TestUser user = createUser("auth");
+        mockMvc.perform(get("/api/interview/rate-limit").header("userId", user.id())).andExpect(status().isUnauthorized());
+        assertThat(callProtected(user, expiredToken(user))).as("만료 → 프론트가 갱신을 시도할 수 있는 401").isEqualTo(401);
+        // 형식이 깨진 토큰은 기존 ErrorCode.MALFORMED_JWT(400) 그대로
+        mockMvc.perform(get("/api/interview/rate-limit").header("userId", user.id()).header("Authorization", "Bearer abc.def.ghi"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("만료된 access token 으로 갱신 성공 → 새 쿠키로 다음 갱신 성공 → 이전 쿠키는 거부")
+    void refreshAndRotate() throws Exception {
+        TestUser user = createUser("auth");
+        Login login = login(user.email(), PASSWORD);
+
+        MockHttpServletResponse first = refresh(expiredToken(user), login.refreshToken());
+        assertThat(first.getStatus()).isEqualTo(200);
+        String newAccess = objectMapper.readTree(first.getContentAsString()).get("result").get("accessToken").asText();
+        assertThat(callProtected(user, newAccess)).isEqualTo(200);
+
+        // 테스트 설정은 갱신 토큰 만료가 30분이라 갱신할 때마다 교체된다
+        String rotated = refreshCookieOf(first);
+        assertThat(rotated).isNotNull().isNotEqualTo(login.refreshToken());
+        assertThat(refreshTokenRepository.getRefreshToken(user.id().toString())).contains(rotated);
+
+        assertThat(refresh(expiredToken(user), rotated).getStatus()).as("새 쿠키로 다음 갱신").isEqualTo(200);
+        assertThat(refresh(expiredToken(user), login.refreshToken()).getStatus()).as("교체 전 쿠키").isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("만료된 갱신 토큰은 401")
+    void expiredRefreshRejected() throws Exception {
+        TestUser user = createUser("auth");
+        String expiredRefresh = expiredToken(user);
+        refreshTokenRepository.saveRefreshToken(user.id().toString(), expiredRefresh, Duration.ofMinutes(5));
+        assertThat(refresh(expiredToken(user), expiredRefresh).getStatus()).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("회원 정보 수정: 이름·비밀번호가 제자리에 저장되고(비밀번호는 해시) 새 비밀번호로 로그인된다")
+    void modifyStoresFieldsCorrectly() throws Exception {
+        TestUser user = createUser("modify");
+        Login login = login(user.email(), PASSWORD);
+
+        mockMvc.perform(put("/api/user/modify")
+                        .header("Authorization", "Bearer " + login.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + user.email() + "\",\"password\":\"newPass123!\",\"name\":\"새이름\"}"))
+                .andExpect(status().isOk());
+
+        Map<String, Object> row = jdbc.queryForMap("SELECT name, password FROM user WHERE id = ?", user.id());
+        assertThat(row.get("name")).isEqualTo("새이름");
+        assertThat(passwordEncoder.matches("newPass123!", (String) row.get("password"))).isTrue();
+
+        login(user.email(), "newPass123!");
+        mockMvc.perform(post("/api/user/login").param("username", user.email()).param("password", PASSWORD))
+                .andExpect(status().is4xxClientError());
+    }
+}
