@@ -73,7 +73,11 @@ public class APIRefreshController {
         if (expiresSoon(claims)) {
             String newRefreshToken = jwtProvider.generateRefreshToken(userClaims);
             // 쿠키와 Redis 가 같은 토큰을 가리켜야 다음 갱신이 통과하고, 이전 토큰은 거부된다.
-            redisRefreshTokenRepository.saveRefreshToken(userId, newRefreshToken, REFRESH_TTL);
+            // 같은 쿠키로 동시에 갱신하면(탭 여러 개) 한 요청만 교체하고, 나머지는 새 액세스 토큰만 받는다.
+            // 브라우저의 쿠키 저장소는 탭끼리 공유하므로 교체한 요청의 쿠키가 남는다.
+            if (!redisRefreshTokenRepository.rotateRefreshToken(userId, refreshToken, newRefreshToken, REFRESH_TTL)) {
+                return ResponseEntity.ok(new CommonResponse<>("accessToken이 교체되었습니다.", 200, new TokenResponseDTO(newAccessToken, userId, name)));
+            }
 
             ResponseCookie refreshCookie = ResponseCookie.from("refreshToken", newRefreshToken)
                     .httpOnly(true)

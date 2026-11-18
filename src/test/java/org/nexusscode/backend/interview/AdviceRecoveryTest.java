@@ -142,4 +142,48 @@ class AdviceRecoveryTest extends IntegrationTestSupport {
         assertThat(statusOf(p.questionId())).isEqualTo("DONE");
         assertThat(feedbackCount(p.questionId())).isEqualTo(1);
     }
+
+    /**
+     * 코드 리뷰 지적: 처리 표시는 작업 스레드가 시작할 때 남기므로, 비동기 대기열에서 2분 넘게 기다리는 답변을
+     * 복구가 매 분 다시 넣었다. 제출(또는 복구)이 이벤트를 낼 때 "보냄" 표시를 남기고, 표시가 있으면 다시 보내지 않는다.
+     */
+    @Test
+    @DisplayName("이미 보낸(대기열에 있는) 평가는 다시 보내지 않는다")
+    void dispatchedEvaluationIsNotRepublished() throws Exception {
+        Pending p = pendingAnswer(Duration.ofMinutes(5));
+        redisTemplate.opsForValue().set("advice:dispatched:" + p.questionId(), "1", Duration.ofMinutes(10));
+
+        adviceRecoveryService.republishStalePendingAnswers();
+        Thread.sleep(500);
+
+        verify(awsService, never()).convertAudioText(eq(p.audioUrl()));
+    }
+
+    /** 코드 리뷰 지적: 처리가 TTL 보다 오래 걸려 표시가 만료되고 다른 작업이 표시를 잡았으면, 먼저 끝난 쪽이 그 표시를 지우면 안 된다. */
+    @Test
+    @DisplayName("평가가 끝날 때 자기 처리 표시만 지운다(다른 작업의 표시는 남긴다)")
+    void releaseOnlyOwnClaim() {
+        Pending p = pendingAnswer(Duration.ofMinutes(5));
+        String claimKey = "advice:processing:" + p.questionId();
+        given(awsService.convertAudioText(anyString())).willAnswer(inv -> {
+            // 이 작업의 표시가 TTL 로 만료되고, 다른 작업이 같은 답변의 표시를 잡은 상황
+            redisTemplate.opsForValue().set(claimKey, "other-worker", Duration.ofMinutes(15));
+            return Map.of("transcript", "답변", "duration", 10);
+        });
+
+        interviewAsyncService.generateAdviceAsync(p.questionId(), p.audioUrl());
+
+        assertThat(redisTemplate.opsForValue().get(claimKey)).isEqualTo("other-worker");
+    }
+
+    /** 코드 리뷰 지적: 1분마다 도는 복구 조회(answer_status, created_at)에 인덱스가 없어 매번 전체 스캔. */
+    @Test
+    @DisplayName("복구 조회용 인덱스(answer_status, created_at)가 있다")
+    void recoveryQueryIsIndexed() {
+        List<String> columns = jdbc.queryForList("""
+                SELECT column_name FROM information_schema.statistics
+                WHERE table_schema = DATABASE() AND table_name = 'interview_answer' AND index_name = 'idx_interview_answer_status_created'
+                ORDER BY seq_in_index""", String.class);
+        assertThat(columns).containsExactly("answer_status", "created_at");
+    }
 }

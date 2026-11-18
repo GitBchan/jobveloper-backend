@@ -14,6 +14,8 @@ import org.nexusscode.backend.interview.service.delegation.InterviewQuestionServ
 import org.nexusscode.backend.interview.service.delegation.InterviewSessionService;
 import org.nexusscode.backend.interview.service.delegation.InterviewSummaryService;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -24,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
@@ -55,6 +58,14 @@ public class InterviewAsyncService {
 
     // STT 폴링(최대 약 3.5분) + GPT 재시도보다 길게 둔다.
     static final Duration PROCESSING_CLAIM_TTL = Duration.ofMinutes(15);
+
+    /** 내 표시일 때만 지운다. 처리가 TTL 보다 오래 걸려 다른 작업이 표시를 잡았으면 그 표시는 남긴다. */
+    private static final RedisScript<Long> RELEASE_IF_OWNER = new DefaultRedisScript<>("""
+            if redis.call('GET', KEYS[1]) == ARGV[1] then
+              return redis.call('DEL', KEYS[1])
+            end
+            return 0
+            """, Long.class);
 
     private final RedisTemplate<String, Object> redisTemplate;
 
@@ -90,20 +101,21 @@ public class InterviewAsyncService {
 
     public CompletableFuture<Void> generateAdviceAsync(Long questionId, String audioUrl) {
         String claimKey = "advice:processing:" + questionId;
-        if (!claim(claimKey)) {
+        String token = UUID.randomUUID().toString();
+        if (!claim(claimKey, token)) {
             log.info("이미 다른 처리가 평가 중인 답변 - 건너뜁니다. questionId: {}", questionId);
             return CompletableFuture.completedFuture(null);
         }
         try {
             return evaluate(questionId, audioUrl);
         } finally {
-            release(claimKey);
+            release(claimKey, token);
         }
     }
 
-    private boolean claim(String key) {
+    private boolean claim(String key, String token) {
         try {
-            return Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(key, "1", PROCESSING_CLAIM_TTL));
+            return Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(key, token, PROCESSING_CLAIM_TTL));
         } catch (Exception e) {
             // Redis 장애로 평가 자체를 멈추지는 않는다. 중복 저장은 아래 저장 단계의 확인과 DB unique 제약이 막는다.
             log.warn("평가 처리 표시를 남기지 못했습니다 - key: {}", key, e);
@@ -111,9 +123,9 @@ public class InterviewAsyncService {
         }
     }
 
-    private void release(String key) {
+    private void release(String key, String token) {
         try {
-            redisTemplate.delete(key);
+            redisTemplate.execute(RELEASE_IF_OWNER, List.of(key), token);
         } catch (Exception e) {
             log.warn("평가 처리 표시를 지우지 못했습니다(TTL 뒤 사라짐) - key: {}", key, e);
         }

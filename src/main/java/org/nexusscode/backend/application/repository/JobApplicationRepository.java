@@ -22,8 +22,6 @@ public interface JobApplicationRepository extends JpaRepository<JobApplication, 
         @Param("searchWord") String searchWord,
         Pageable pageable);
 
-    Page<JobApplication> findAllByUser(User user, Pageable pageable);
-
     /**
      * 목록 화면용. 공고와 자소서를 한 번에 읽는다(공고마다 자소서를 다시 조회하던 N+1 제거).
      * 엔티티가 아니라 DTO 로 읽어서, JobApplication.resume(@OneToOne mappedBy)의 즉시 로딩도 일어나지 않는다.

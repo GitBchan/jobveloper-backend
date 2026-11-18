@@ -4,18 +4,23 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.log4j.Log4j2;
 import org.nexusscode.backend.global.exception.CustomException;
 import org.nexusscode.backend.global.exception.ErrorCode;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * 자소서 AI 첨삭 하루 한도. 문항 1개 = 1회로 센다(단건·다건·PDF 공통).
  * AI 를 부르기 전에 필요한 횟수를 한 번에 예약하고, 모자라면 아무것도 차감하지 않고 거절한다.
+ * 예약한 트랜잭션이 롤백되면(첨삭 도중 실패 → 아무것도 저장되지 않음) 예약한 만큼 돌려준다.
  */
 @Service
+@Log4j2
 @RequiredArgsConstructor
 public class ResumeFeedbackLimiterService {
 
@@ -39,6 +44,16 @@ public class ResumeFeedbackLimiterService {
             return current
             """, Long.class);
 
+    /** KEYS[1]=카운터 키, ARGV[1]=돌려줄 횟수. 0 아래로는 내리지 않는다. */
+    private static final RedisScript<Long> RELEASE = new DefaultRedisScript<>("""
+            local current = tonumber(redis.call('GET', KEYS[1]) or '0')
+            if current <= 0 then
+              return 0
+            end
+            local amount = math.min(tonumber(ARGV[1]), current)
+            return redis.call('DECRBY', KEYS[1], amount)
+            """, Long.class);
+
     private final RedisTemplate<String, Object> redisTemplate;
 
     public static String keyOf(Long userId) {
@@ -55,9 +70,30 @@ public class ResumeFeedbackLimiterService {
         if (amount <= 0) {
             return;
         }
-        Long result = redisTemplate.execute(RESERVE, List.of(keyOf(userId)), amount, DAILY_LIMIT, WINDOW.toMillis());
+        String key = keyOf(userId); // 자정을 넘겨 롤백돼도 예약한 날의 키에서 돌려주도록 지금 정한다
+        Long result = redisTemplate.execute(RESERVE, List.of(key), amount, DAILY_LIMIT, WINDOW.toMillis());
         if (result == null || result < 0) {
             throw new CustomException(ErrorCode.API_RATE_LIMIT_EXCEEDED);
         }
+        refundOnRollback(key, amount);
+    }
+
+    private void refundOnRollback(String key, int amount) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_ROLLED_BACK) {
+                    return;
+                }
+                try {
+                    redisTemplate.execute(RELEASE, List.of(key), amount);
+                } catch (Exception e) {
+                    log.warn("첨삭 한도 환불 실패 - key: {}, amount: {}", key, amount, e);
+                }
+            }
+        });
     }
 }

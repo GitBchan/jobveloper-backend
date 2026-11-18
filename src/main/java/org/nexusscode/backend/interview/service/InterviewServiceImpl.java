@@ -63,6 +63,7 @@ public class InterviewServiceImpl implements InterviewService {
     private final InterviewSummaryService interviewSummaryService;
 
     private final ApplicationEventPublisher applicationEventPublisher;
+    private final AdviceDispatchMarker adviceDispatchMarker;
     private final RedisTemplate<String, Object> redisTemplate;
 
     @Override
@@ -70,6 +71,9 @@ public class InterviewServiceImpl implements InterviewService {
     @RateLimit(limit = 5, duration = 24, timeUnit = ChronoUnit.HOURS)
     @RedissonLock(key = "'start:' + #userId + ':' + #request.applicationId")
     public Long startInterview(InterviewStartRequest request, Long userId) {
+        // 남의 공고(자소서)로 면접을 만들지 못하게 한다. 없거나 남의 것이면 404.
+        interviewSessionService.verifyApplicationOwner(request.getApplicationId(), userId);
+
         Resume resume = resumeService.findResumeListByApplicationId(request.getApplicationId());
         List<InterviewQuestion> questions = generateQuestionsFromResume(resume);
 
@@ -96,17 +100,25 @@ public class InterviewServiceImpl implements InterviewService {
         return generatorService.generateQuestionsFromResume(items, 3);
     }
 
+    /**
+     * 첫 문항 음성은 면접 시작 응답 전에 만든다. 업로드가 실패해도 면접은 시작하고, 그 문항은 파일명 없이 두어
+     * 질문 조회에서 ttsReady=false(텍스트만)로 보이게 한다. 이미 차감한 하루 시작 횟수를 S3 오류로 날리지 않기 위해서다.
+     */
     private void processFirstQuestionTTS(InterviewQuestion firstQuestion, InterviewStartRequest request) {
-        byte[] voiceFile = generatorService.generateQuestionVoiceSync(firstQuestion, request.getInterviewType());
-        String fileName = awsService.uploadTtsAudio(voiceFile);
-        firstQuestion.saveTTSFileName(fileName);
+        try {
+            byte[] voiceFile = generatorService.generateQuestionVoiceSync(firstQuestion, request.getInterviewType());
+            String fileName = awsService.uploadTtsAudio(voiceFile);
+            firstQuestion.saveTTSFileName(fileName);
+        } catch (Exception e) {
+            log.warn("첫 문항 음성 준비 실패 - 음성 없이 시작합니다", e);
+        }
     }
 
     private void registerPostCommitAsyncProcessing(InterviewSession session, List<InterviewQuestion> remainingQuestions, InterviewStartRequest request, Long userId) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                interviewCacheService.cacheQuestionsAsync(session);
+                interviewCacheService.cacheQuestionsAsync(session.getId(), List.copyOf(session.getQuestions()));
                 processRemainingQuestionsTTS(remainingQuestions, request);
             }
         });
@@ -142,7 +154,9 @@ public class InterviewServiceImpl implements InterviewService {
             if (cached.isEmpty()) {
                 InterviewSession session = interviewSessionService.findById(sessionId)
                         .orElseThrow(() -> new CustomException(ErrorCode.SESSION_LIST_EMPTY));
-                interviewCacheService.cacheQuestionsAsync(session);
+                // 문항은 이 요청의 트랜잭션 안에서 모두 읽어서 넘긴다. 엔티티의 지연 로딩 컬렉션을 다른 스레드에서 읽으면
+                // 요청이 쓰던 영속성 컨텍스트를 여러 스레드가 함께 쓰게 된다(OSIV 덕에 대부분 동작했지만 보장되지 않는다).
+                interviewCacheService.cacheQuestionsAsync(sessionId, List.copyOf(session.getQuestions()));
             } else if (question.getTtsFileName() != null) {
                 interviewCacheService.refreshQuestion(sessionId, question);
             }
@@ -218,6 +232,8 @@ public class InterviewServiceImpl implements InterviewService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
+                // 평가 대기열에 넣었다는 표시. 대기열에서 오래 기다리는 동안 재시작 복구가 같은 답변을 또 넣지 않게 한다.
+                adviceDispatchMarker.markDispatched(request.getQuestionId());
                 applicationEventPublisher.publishEvent(new AdviceGenerationEvent(request.getQuestionId(), request.getAudioUrl()));
             }
         });

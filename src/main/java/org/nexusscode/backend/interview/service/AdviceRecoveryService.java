@@ -21,8 +21,8 @@ import java.util.List;
  * 이벤트는 사라지지만 PENDING 답변은 DB 에 남는다. 이 답변 행을 처리할 작업 기록으로 보고, 접수 후 일정 시간이 지나도
  * PENDING 인 답변의 평가를 다시 시작한다.
  *
- * 중복 방지: 평가 중인 답변은 InterviewAsyncService 가 Redis 처리 표시로 건너뛰고, 이미 피드백이 있으면 저장하지 않으며,
- * answer_feedback.answer_id unique 제약이 마지막으로 막는다.
+ * 중복 방지: 대기열에 이미 넣은 답변은 AdviceDispatchMarker 표시로 다시 넣지 않고, 평가 중인 답변은 InterviewAsyncService 가
+ * Redis 처리 표시로 건너뛰며, 이미 피드백이 있으면 저장하지 않고, answer_feedback.answer_id unique 제약이 마지막으로 막는다.
  */
 @Service
 @RequiredArgsConstructor
@@ -37,6 +37,7 @@ public class AdviceRecoveryService {
 
     private final InterviewAnswerRepository interviewAnswerRepository;
     private final ApplicationEventPublisher applicationEventPublisher;
+    private final AdviceDispatchMarker adviceDispatchMarker;
 
     /** @return 다시 평가를 시작한 답변 수 */
     public int republishStalePendingAnswers() {
@@ -44,10 +45,15 @@ public class AdviceRecoveryService {
         List<PendingAdviceTarget> targets = interviewAnswerRepository.findByStatusCreatedBetween(
                 AnswerStatus.PENDING, now.minus(LOOKBACK), now.minus(STALE_AFTER), PageRequest.of(0, BATCH_SIZE));
 
+        int republished = 0;
         for (PendingAdviceTarget target : targets) {
+            if (!adviceDispatchMarker.tryMarkDispatched(target.questionId())) {
+                continue; // 대기열에 있거나 평가 중이다
+            }
             log.info("PENDING 으로 남은 답변의 평가를 다시 시작합니다 - questionId: {}", target.questionId());
             applicationEventPublisher.publishEvent(new AdviceGenerationEvent(target.questionId(), target.audioUrl()));
+            republished++;
         }
-        return targets.size();
+        return republished;
     }
 }

@@ -145,6 +145,38 @@ class ResumeFeedbackLimitTest extends IntegrationTestSupport {
         verify(resumeItemFeedbackService, never()).createResumeFeedback(any(), anyString(), anyString());
     }
 
+    /** 코드 리뷰 지적: 문항 수만큼 먼저 예약하는데, 중간에 실패해 아무것도 저장되지 않아도 예약한 횟수가 그대로 사라졌다. */
+    @Test
+    @DisplayName("다건: 첨삭 중 실패해 롤백되면 예약한 횟수를 돌려준다")
+    void batchRefundedWhenFeedbackFails() {
+        TestUser user = createUser("resume");
+        Long resumeId = resumeIdOf(createApplicationWithResume(user, "회사"));
+        given(resumeItemFeedbackService.createResumeFeedback(any(), anyString(), anyString()))
+                .willReturn("첨삭 결과")
+                .willThrow(new RuntimeException("GPT 503"));
+
+        assertThatThrownBy(() -> resumeItemService.createResumeItems(user.id(), resumeId, items(3)));
+
+        Object used = redisTemplate.opsForValue().get(keyOf(user));
+        assertThat(used == null ? 0L : ((Number) used).longValue()).as("사용 횟수").isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM resume_items WHERE resume_id = ?", Integer.class, resumeId)).isZero();
+    }
+
+    @Test
+    @DisplayName("PDF: 첨삭 중 실패하면 예약한 횟수를 돌려준다")
+    void pdfRefundedWhenFeedbackFails() throws Exception {
+        TestUser user = createUser("resume");
+        Long resumeId = resumeIdOf(createApplicationWithResume(user, "company"));
+        given(resumeItemFeedbackService.createResumeFeedback(any(), anyString(), anyString())).willThrow(new RuntimeException("GPT 503"));
+        MockMultipartFile pdf = new MockMultipartFile("file", "resume.pdf", "application/pdf",
+                pdfWithSections("1. Why this company?", "Because ...", "2. Your strength?", "Persistence ..."));
+
+        assertThatThrownBy(() -> resumeItemService.uploadResumeItemsFromFile(user.id(), resumeId, pdf));
+
+        Object used = redisTemplate.opsForValue().get(keyOf(user));
+        assertThat(used == null ? 0L : ((Number) used).longValue()).as("사용 횟수").isZero();
+    }
+
     private static byte[] pdfWithSections(String... lines) throws Exception {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PDPage page = new PDPage();

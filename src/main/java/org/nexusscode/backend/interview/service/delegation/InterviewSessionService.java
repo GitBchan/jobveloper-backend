@@ -69,24 +69,6 @@ public class InterviewSessionService {
         session.addQuestion(questions);
     }
 
-    public boolean saveSessionToArchive(Long sessionId) {
-        InterviewSession session = interviewSessionRepository.findById(sessionId)
-                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
-
-        session.saveSessionToArchive();
-
-        return true;
-    }
-
-    public boolean deleteSessionFromArchive(Long sessionId) {
-        InterviewSession session = interviewSessionRepository.findById(sessionId)
-                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
-
-        session.deleteSessionToArchive();
-
-        return true;
-    }
-
     public Optional<InterviewSession> findById(Long sessionId) {
         return interviewSessionRepository.findById(sessionId);
     }

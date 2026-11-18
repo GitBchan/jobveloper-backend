@@ -3,12 +3,17 @@ package org.nexusscode.backend.interview;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.nexusscode.backend.interview.domain.InterviewQuestion;
+import org.nexusscode.backend.interview.domain.InterviewType;
 import org.nexusscode.backend.support.IntegrationTestSupport;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -95,5 +100,23 @@ class InterviewOwnershipTest extends IntegrationTestSupport {
         as(a, get("/api/interview/list").param("applicationId", applicationA.toString())).andExpect(status().isOk());
         as(a, post("/api/storage/interview/save/{id}", sessionA)).andExpect(status().isOk());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM interview_summary_storage_box WHERE user_id = ?", Integer.class, b.id())).isZero();
+    }
+
+    /** 코드 리뷰 지적: 면접 시작은 공고 소유자를 확인하지 않아, 남의 공고(자소서)로 면접을 만들 수 있었다. */
+    @Test
+    @DisplayName("남의 공고로 면접을 시작하면 404, B 의 계정에 세션이 생기지 않는다")
+    void startWithOthersApplicationIsRejected() throws Exception {
+        Long applicationB = createApplicationWithResume(b, "B회사");
+        given(generatorService.generateQuestionsFromResume(any(), anyInt())).willAnswer(inv -> java.util.stream.IntStream.range(0, 3)
+                .mapToObj(i -> InterviewQuestion.builder().questionText("질문 " + i).intentText("의도").interviewType(InterviewType.TECHNICAL).seq(i).build())
+                .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new)));
+        given(generatorService.generateQuestionVoiceSync(any(), any())).willReturn(new byte[]{1});
+        given(awsService.uploadTtsAudio(any())).willReturn("q0.mp3");
+
+        as(a, post("/api/interview/start").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"applicationId\":" + applicationB + ",\"interviewType\":\"ONYX\"}"))
+                .andExpect(status().isNotFound());
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM interview_session WHERE application_id = ?", Integer.class, applicationB)).isZero();
     }
 }

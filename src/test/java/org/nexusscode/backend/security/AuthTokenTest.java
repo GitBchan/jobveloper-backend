@@ -135,6 +135,43 @@ class AuthTokenTest extends IntegrationTestSupport {
         assertThat(refresh(expiredToken(user), login.refreshToken()).getStatus()).as("교체 전 쿠키").isEqualTo(401);
     }
 
+    /**
+     * 코드 리뷰 지적: 탭 두 개가 같은 갱신 토큰으로 동시에 갱신하면 둘 다 새 토큰을 Redis 에 쓰고 쿠키로 내려서,
+     * 브라우저에 남는 쿠키와 Redis 값이 어긋날 수 있었다(다음 갱신 401 → 로그아웃).
+     */
+    @Test
+    @DisplayName("같은 갱신 토큰으로 동시에 갱신해도, 내려간 갱신 쿠키는 모두 Redis 값과 같다")
+    void concurrentRefreshKeepsCookieAndRedisInSync() throws Exception {
+        TestUser user = createUser("auth");
+        Login login = login(user.email(), PASSWORD);
+        final int TABS = 4;
+
+        java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newFixedThreadPool(TABS);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.List<java.util.concurrent.Future<MockHttpServletResponse>> futures = new java.util.ArrayList<>();
+        for (int i = 0; i < TABS; i++) {
+            futures.add(executor.submit(() -> {
+                start.await();
+                return refresh(expiredToken(user), login.refreshToken());
+            }));
+        }
+        start.countDown();
+        java.util.List<Integer> statuses = new java.util.ArrayList<>();
+        java.util.List<String> cookies = new java.util.ArrayList<>();
+        for (var f : futures) {
+            MockHttpServletResponse res = f.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            statuses.add(res.getStatus());
+            String cookie = refreshCookieOf(res);
+            if (cookie != null) cookies.add(cookie);
+        }
+        executor.shutdown();
+        String stored = refreshTokenRepository.getRefreshToken(user.id().toString()).orElseThrow();
+        System.out.println("REFRESH_RACE statuses=" + statuses + " cookies=" + cookies.size() + " distinct=" + cookies.stream().distinct().count());
+
+        assertThat(statuses).contains(200);
+        assertThat(cookies).as("내려간 갱신 쿠키").isNotEmpty().allMatch(stored::equals);
+    }
+
     @Test
     @DisplayName("만료된 갱신 토큰은 401")
     void expiredRefreshRejected() throws Exception {

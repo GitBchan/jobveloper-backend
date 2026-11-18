@@ -85,12 +85,4 @@ public class InterviewSession extends Timestamped {
         this.questionCount = this.questions.size();
         this.additionalQuestion = true;
     }
-
-    public void saveSessionToArchive() {
-        this.saved = true;
-    }
-
-    public void deleteSessionToArchive() {
-        this.saved = false;
-    }
 }
