@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="org.nexusscode.backend.interview.AdviceRecoveryTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-11-18T12:31:00.642Z" time="2.507">
+  <properties /><testcase name="접수 직후 멈춰 PENDING 으로 남은 답변을 다시 평가하고, 다시 돌려도 평가는 1건" classname="org.nexusscode.backend.interview.AdviceRecoveryTest" time="0.655" />
+  <testcase name="방금 접수된 답변(정상 처리 중일 수 있음)은 복구 대상이 아니다" classname="org.nexusscode.backend.interview.AdviceRecoveryTest" time="0.607" />
+  <testcase name="평가 중인 답변에 같은 이벤트가 또 와도 STT·GPT 는 한 번만 호출된다" classname="org.nexusscode.backend.interview.AdviceRecoveryTest" time="0.636" />
+  <testcase name="하루보다 오래된 PENDING 은 다시 돌리지 않는다(배포 직후 과거 데이터 일괄 평가 방지)" classname="org.nexusscode.backend.interview.AdviceRecoveryTest" time="0.604" />
+  <system-out /><system-err /></testsuite>

@@ -1,0 +1,11 @@
+# 수정 후 전체 테스트 (2026-11-18 18:01)
+tests=33 skipped=0 failures=0 errors=0
+HIKARI_MEASURE concurrency=20 sttDelayMs=500 poolSize=10 usageTotalMs=521 usageCount=101 usageAvgMs=5.2 maxActive=10 maxWaiting=10 maxProbeMs=10 elapsedMs=550 done=20
+QUERY_COUNT_MEASURE api=list size=1 statements=3
+QUERY_COUNT_MEASURE api=list size=10 statements=3
+QUERY_COUNT_MEASURE api=list size=20 statements=3
+QUERY_COUNT_MEASURE api=search size=1 statements=3
+QUERY_COUNT_MEASURE api=search size=10 statements=3
+QUERY_COUNT_MEASURE api=search size=20 statements=3
+RATE_LIMIT_MEASURE burst=20 passed=5 counter=5 ttl=86400
+RESUME_LIMIT_MEASURE burst=30 passed=20 counter=20

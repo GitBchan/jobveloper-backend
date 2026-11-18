@@ -1,0 +1,8 @@
+# 실제 앱(fix 빌드)에서 재시작 복구 확인 — 2026-11-18
+# 이벤트 없이 PENDING 답변만 DB 에 넣음(created_at = 앱 시계 기준 5분 전). 외부 STT 는 127.0.0.1:9 로 막혀 있어 FAILED 가 기대값.
+inserted 21:34:27, question_id=10, created_at=2026-11-18 21:29:27
+[|] 2026-11-18 21:34:41.083 [scheduling-1] INFO  o.n.b.i.s.AdviceRecoveryService - PENDING 으로 남은 답변의 평가를 다시 시작합니다 - questionId: 10
+[|] 2026-11-18 21:34:41.089 [scheduling-1] INFO  o.n.b.i.s.AdviceRecoveryScheduler - 음성 평가 재시작 복구 - 1건
+[|] 2026-11-18 21:34:41.404 [customAsyncExecutor-1] ERROR o.n.b.i.s.InterviewAsyncService - 음성 평가 실패 - questionId: 10, audioUrl: [redacted]
+final answer_status=FAILED (21:34:41)
+recovery query executions before this (no stale rows): 2, errors: 0

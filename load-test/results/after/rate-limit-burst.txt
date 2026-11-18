@@ -1,0 +1,30 @@
+
+
+  █ THRESHOLDS 
+
+    passed_limiter
+    ✓ 'count<=5' count=5
+
+
+  █ TOTAL RESULTS 
+
+    CUSTOM
+    passed_limiter.................: 5      21.764775/s
+    rejected_429...................: 15     65.294325/s
+
+    HTTP
+    http_req_duration..............: avg=54.67ms  min=42.76ms  med=48.47ms  max=168.77ms p(90)=58.38ms  p(95)=58.41ms 
+      { expected_response:true }...: avg=168.77ms min=168.77ms med=168.77ms max=168.77ms p(90)=168.77ms p(95)=168.77ms
+    http_req_failed................: 95.23% 20 out of 21
+    http_reqs......................: 21     91.412055/s
+
+    EXECUTION
+    iteration_duration.............: avg=49.45ms  min=42.97ms  med=47.88ms  max=58.96ms  p(90)=58.5ms   p(95)=58.71ms 
+    iterations.....................: 20     87.0591/s
+
+    NETWORK
+    data_received..................: 12 kB  50 kB/s
+    data_sent......................: 11 kB  47 kB/s
+
+
+

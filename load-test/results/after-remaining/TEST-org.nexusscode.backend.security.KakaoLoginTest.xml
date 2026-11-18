@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="org.nexusscode.backend.security.KakaoLoginTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-11-18T12:31:07.339Z" time="0.187">
+  <properties /><testcase name="이메일 제공에 동의하지 않으면 400" classname="org.nexusscode.backend.security.KakaoLoginTest" time="0.024" />
+  <testcase name="처음 로그인하면 소셜 회원을 만들고 JWT·갱신 토큰을 발급한다. 두 번째 로그인은 같은 회원" classname="org.nexusscode.backend.security.KakaoLoginTest" time="0.082" />
+  <testcase name="프로필 제공에 동의하지 않은 사용자도 로그인된다(이름은 '소셜회원')" classname="org.nexusscode.backend.security.KakaoLoginTest" time="0.07" />
+  <testcase name="만료되거나 이미 쓴 인가 코드는 500 이 아니라 401" classname="org.nexusscode.backend.security.KakaoLoginTest" time="0.01" />
+  <system-out /><system-err /></testsuite>

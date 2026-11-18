@@ -1,0 +1,18 @@
+label=after userA=1 userB=2 applicationA=256 sessionA=5
+
+## 1. 남의 면접 조회·삭제
+A 상세 조회(캐시 채움): 200 {"message":"면접 세션 전체 조회 성공","statusCode":200,"result":{"sessionId":5,"title":"A의 첫 면접","totalCount":1,"questions":[{"questionId":7,"questionText":"A만 봐야 하는 질문",
+B가 A 세션 상세 조회:  404 {"message":"NOT FOUND","error":"Not Found","statusCode":404,"timestamp":"2026-11-18T17:45:21.222945"}
+B가 A 세션 삭제:       404 {"message":"NOT FOUND","error":"Not Found","statusCode":404,"timestamp":"2026-11-18T17:45:21.250948"}
+B 삭제 요청 뒤 A 세션 DB 존재: 1
+A가 자기 세션 삭제:    200 {"message":"면접 세션 삭제","statusCode":200,"result":true}
+A 삭제 요청 뒤 A 세션 DB 존재: 0
+
+## 8. 이어하기·최근 면접 (A는 세션 1개)
+이어하기 GET /api/interview/256/connection: 404 {"message":"최근에 끊긴 세션이 없습니다.","error":"Not Found","statusCode":404,"timestamp":"2026-11-18T17:45:21.569276"}
+최근 면접 GET /api/interview/recent:          200 {"message":"가장 최근에 본 면접 세션을 호출하였습니다.","statusCode":200,"result":{"sessionId":6,"title":"A의 두 번째 면접","createdAt":"2026-11-18T08:45:20"}}
+
+## 4. 토큰 갱신
+
+## 2. 토큰·로그 노출
+access token payload keys: ['email', 'exp', 'iat', 'jti', 'name', 'roleNames', 'social', 'userId']

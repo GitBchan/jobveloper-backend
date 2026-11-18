@@ -1,0 +1,6 @@
+== application list k6 size=1
+size=1 reqs=81769 rps=2040.5 avg=3.6ms p95=4.6ms p99=5.9ms checks=100.00%
+== application list k6 size=10
+size=10 reqs=83275 rps=2078.3 avg=3.5ms p95=4.4ms p99=5.2ms checks=100.00%
+== application list k6 size=20
+size=20 reqs=81409 rps=2031.8 avg=3.6ms p95=4.5ms p99=5.2ms checks=100.00%

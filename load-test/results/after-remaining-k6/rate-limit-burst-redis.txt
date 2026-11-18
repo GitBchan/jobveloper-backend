@@ -1,0 +1,2 @@
+redis GET  [redacted] -> 5
+redis TTL  [redacted] -> 86400
