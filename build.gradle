@@ -66,4 +66,11 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // 테스트는 load-test/docker-compose.yml 의 일회용 MySQL/Redis 를 쓴다 (src/test/resources/application-test.yml).
+    systemProperty 'spring.profiles.active', 'test'
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        showStandardStreams = false
+        exceptionFormat = 'full'
+    }
 }

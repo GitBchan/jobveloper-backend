@@ -1,0 +1,68 @@
+# 통합 테스트 설정. 먼저 `docker compose -f load-test/docker-compose.yml up -d` 로 일회용 DB/Redis 를 띄운다.
+# 외부 API 는 전부 더미 키 + 닫힌 포트로 막고, 테스트에서 필요한 부분은 @MockitoBean 으로 대신한다.
+mysql:
+  host: 127.0.0.1:13306
+  database: jobveloper_test?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false
+  user: root
+  password: root
+
+redis:
+  host: 127.0.0.1
+
+spring:
+  data:
+    redis:
+      port: 16379
+      database: 1
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    properties:
+      hibernate.format_sql: false
+      hibernate.generate_statistics: true
+  ai:
+    openai:
+      base-url: http://127.0.0.1:9
+
+logging:
+  level:
+    org.hibernate.engine.internal.StatisticalLoggingSessionEventListener: WARN
+    org.nexusscode.backend.global.aop.Trace: WARN
+
+openai:
+  apikey: dummy-openai-key
+
+org:
+  nexusscode:
+    openAITTS:
+      tts-endpoint: http://127.0.0.1:9/tts
+    openAIWhisper:
+      whisper-endpoint: http://127.0.0.1:9/whisper
+
+saramin:
+  access-key: dummy-saramin-key
+  endpoint: http://127.0.0.1:9/job-search
+
+coolsms:
+  sender-phone: "01000000000"
+  api-key: dummy
+  api-secret: dummy
+
+kakao:
+  rest-api-key: dummy
+
+jwt:
+  secret: test-only-jwt-signing-key-0123456789-abcdefghijklmnop
+  # 갱신 토큰 만료가 60분 미만이면 갱신할 때마다 새 갱신 토큰을 발급하므로, 교체 시나리오를 매번 검증할 수 있다.
+  refresh-token-expire-minutes: 30
+
+# 카카오 로그인은 테스트 안에서 띄우는 가짜 카카오 서버(KakaoLoginTest)로 보낸다.
+oauth:
+  kakao:
+    token-uri: http://127.0.0.1:18089/oauth/token
+    user-info-uri: http://127.0.0.1:18089/v2/user/me
+
+# 주기 작업(음성 평가 재시작 복구)은 끄고, 테스트에서 직접 호출한다.
+scheduling:
+  enabled: false
