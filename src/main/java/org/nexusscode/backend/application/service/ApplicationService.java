@@ -60,7 +60,6 @@ public class ApplicationService {
             .queryParam("id", applicationRequestDto.getSaraminJobId())
             .toUriString();
 
-        System.out.println("API URL: " + apiURL);
 
         try {
             HttpURLConnection con = (HttpURLConnection) new URL(apiURL).openConnection();
@@ -77,7 +76,6 @@ public class ApplicationService {
             }
             br.close();
 
-            System.out.println("Response: " + response);
 
             JSONObject jsonObject = new JSONObject(response.toString());
             JSONArray jobs = jsonObject.getJSONObject("jobs").optJSONArray("job");
@@ -181,14 +179,9 @@ public class ApplicationService {
     }
 
     public Page<ApplicationSimpleDto> getAllApplication(Long userId, int page, int size) {
-        User user = userService.findById(userId);
+        userService.findById(userId); // 없는 사용자면 기존과 같이 404
         Pageable pageable = PageRequest.of(page, size);
-        Page<JobApplication> applicationPage = applicationRepository.findAllByUser(user, pageable);
-
-        return applicationPage.map(application -> {
-            Resume resume = resumeService.findResumeByApplication(application);
-            return new ApplicationSimpleDto(application, resume);
-        });
+        return applicationRepository.findSimplePageByUserId(userId, pageable);
     }
 
     /*@Transactional
@@ -216,14 +209,9 @@ public class ApplicationService {
     }*/
 
     public Page<ApplicationSimpleDto> searchApplication(Long userId, int page, int size,String searchWord) {
-        User user = userService.findById(userId);
+        userService.findById(userId); // 없는 사용자면 기존과 같이 404
         Pageable pageable = PageRequest.of(page, size);
-        Page<JobApplication> jobApplicationPage = applicationRepository.searchByUserAndCompanyOrTitle(user,searchWord,pageable);
-
-        return jobApplicationPage.map(application -> {
-            Resume resume = resumeService.findResumeByApplication(application);
-            return new ApplicationSimpleDto(application, resume);
-        });
+        return applicationRepository.searchSimplePageByUserId(userId, searchWord, pageable);
     }
 
     public JobApplication findById(Long id){

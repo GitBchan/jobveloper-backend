@@ -15,6 +15,18 @@ public class ApplicationSimpleDto {
     private Long resumeId;
     private String ResumeFeedbackStatus;
 
+    /** JPQL 생성자 조회용(JobApplicationRepository#findSimplePageByUserId). */
+    public ApplicationSimpleDto(Long applicationId, String companyName, String jobTitle, String experienceLevel,
+        LocalDateTime createdAt, Long resumeId, org.nexusscode.backend.resume.domain.ResumeFeedbackStatus feedbackStatus) {
+        this.applicationId = applicationId;
+        this.companyName = companyName;
+        this.jobTitle = jobTitle;
+        this.experienceLevel = experienceLevel;
+        this.createdAt = createdAt;
+        this.resumeId = resumeId;
+        this.ResumeFeedbackStatus = feedbackStatus != null ? feedbackStatus.getStatus() : null;
+    }
+
     public ApplicationSimpleDto(JobApplication jobApplication, Resume resume) {
         this.applicationId= jobApplication.getId();
         this.companyName = jobApplication.getCompanyName();
