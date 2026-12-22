@@ -44,8 +44,34 @@ class InterviewOwnershipTest extends IntegrationTestSupport {
         return mockMvc.perform(request.header("Authorization", "Bearer " + accessTokenFor(user)).header("userId", user.id()));
     }
 
+    @Test
+    void recordingPathsAreIsolatedAndQuestionVoiceRequiresOwnership() throws Exception {
+        String key = "users/" + a.id() + "/voice.webm";
+        given(awsClient.generateUserVoicePutPresignURL(key, java.time.Duration.ofSeconds(600))).willReturn("upload");
+        given(awsClient.generateUserVoicePresignedUrl(key, java.time.Duration.ofSeconds(600))).willReturn("download");
+        as(a, get("/api/interview/voice-putpresign").param("fileName", "voice.webm")).andExpect(status().isOk());
+        as(a, get("/api/interview/voice-presign").param("fileName", "voice.webm")).andExpect(status().isOk());
+        as(b, get("/api/interview/voice-presign").param("fileName", key)).andExpect(status().isBadRequest());
+        jdbc.update("UPDATE interview_question SET tts_file_name=? WHERE id=?", "question.mp3", questionA);
+        given(awsClient.generateAIVoicePresignedUrl("question.mp3", java.time.Duration.ofSeconds(600))).willReturn("tts");
+        as(a, get("/api/interview/tts-presign").param("fileName", "question.mp3")).andExpect(status().isOk());
+        as(b, get("/api/interview/tts-presign").param("fileName", "question.mp3")).andExpect(status().isNotFound());
+        as(b, get("/api/interview/ai-presign").param("fileName", "other.mp4")).andExpect(status().isNotFound());
+    }
+
     private int count(String sql) {
         return jdbc.queryForObject(sql, Integer.class, sessionA);
+    }
+
+    @Test
+    void principalMustMatchHeaderAndDeleteParameter() throws Exception {
+        as(a, get("/api/interview/{id}/detail", sessionA)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/interview/{id}/detail", sessionA)
+                        .header("Authorization", "Bearer " + accessTokenFor(b)).header("userId", a.id()))
+                .andExpect(status().isForbidden());
+        as(b, delete("/api/interview/{id}/delete", sessionA).param("userId", a.id().toString()))
+                .andExpect(status().isForbidden());
+        assertThat(count("SELECT COUNT(*) FROM interview_session WHERE id = ?")).isOne();
     }
 
     @Test

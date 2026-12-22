@@ -10,9 +10,11 @@ import org.springframework.stereotype.Repository;
 import org.nexusscode.backend.user.domain.User;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ApplicationReportMemoRepository extends JpaRepository<ApplicationReportMemo, Long> {
+    Optional<ApplicationReportMemo> findByIdAndUser_Id(Long id, Long userId);
     List<ApplicationReportMemo> findByUserId(Long userId);
     List<ApplicationReportMemo> findAllByUser(User user);
 

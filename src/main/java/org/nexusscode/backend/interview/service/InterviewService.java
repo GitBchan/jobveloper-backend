@@ -21,13 +21,13 @@ public interface InterviewService {
 
     void verifySessionOwner(Long sessionId, Long userId);
 
-    String getUserVoicePreSignUrl(String fileName);
+    String getUserVoicePreSignUrl(String fileName, Long userId);
 
-    String getAIVoicePreSignUrl(String fileName);
+    String getAIVoicePreSignUrl(String fileName, Long userId);
 
     String getAIVideoPreSignUrl(String fileName);
 
-    String getUserVoicePutPreSignUrl(String fileName);
+    String getUserVoicePutPreSignUrl(String fileName, Long userId);
 
     Boolean deleteSession(Long sessionId, Long userId);
 

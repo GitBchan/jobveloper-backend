@@ -118,7 +118,7 @@ public class InterviewAsyncService {
             return Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(key, token, PROCESSING_CLAIM_TTL));
         } catch (Exception e) {
             // Redis 장애로 평가 자체를 멈추지는 않는다. 중복 저장은 아래 저장 단계의 확인과 DB unique 제약이 막는다.
-            log.warn("평가 처리 표시를 남기지 못했습니다 - key: {}", key, e);
+            log.warn("평가 처리 표시를 남기지 못했습니다 - error={}", e.getClass().getSimpleName());
             return true;
         }
     }
@@ -127,7 +127,7 @@ public class InterviewAsyncService {
         try {
             redisTemplate.execute(RELEASE_IF_OWNER, List.of(key), token);
         } catch (Exception e) {
-            log.warn("평가 처리 표시를 지우지 못했습니다(TTL 뒤 사라짐) - key: {}", key, e);
+            log.warn("평가 처리 표시를 지우지 못했습니다(TTL 뒤 사라짐) - error={}", e.getClass().getSimpleName());
         }
     }
 
@@ -137,7 +137,7 @@ public class InterviewAsyncService {
         try {
             snapshot = readTx.execute(status -> findValidQuestion(questionId));
         } catch (Exception e) {
-            log.error("음성 평가 대상 조회 실패 - questionId: {}", questionId, e);
+            log.error("음성 평가 대상 조회 실패 - questionId: {} - error={}", questionId, e.getClass().getSimpleName());
             return CompletableFuture.completedFuture(null);
         }
 
@@ -176,7 +176,7 @@ public class InterviewAsyncService {
                 return CompletableFuture.completedFuture(null); // 다른 처리가 먼저 끝냈다 → 후처리도 그쪽에서 이미 했다
             }
         } catch (Exception e) {
-            log.error("음성 평가 실패 - questionId: {}, audioUrl: {}", questionId, audioUrl, e);
+            log.error("음성 평가 실패 - questionId: {} - error={}", questionId, e.getClass().getSimpleName());
             markFailed(questionId, transcript, duration);
             return CompletableFuture.completedFuture(null);
         }
@@ -185,7 +185,7 @@ public class InterviewAsyncService {
         try {
             handleSessionPostProcessing(questionId);
         } catch (Exception e) {
-            log.error("세션 후처리 실패 - questionId: {}", questionId, e);
+            log.error("세션 후처리 실패 - questionId: {} - error={}", questionId, e.getClass().getSimpleName());
         }
 
         return CompletableFuture.completedFuture(null);
@@ -238,7 +238,7 @@ public class InterviewAsyncService {
                         }
                     }));
         } catch (Exception e) {
-            log.error("FAILED 상태 기록 실패 - questionId: {}", questionId, e);
+            log.error("FAILED 상태 기록 실패 - questionId: {} - error={}", questionId, e.getClass().getSimpleName());
         }
     }
 
@@ -296,7 +296,7 @@ public class InterviewAsyncService {
             });
 
         } catch (Exception e) {
-            log.error("generateAdditionalQuestionsAsync 실행 중 예외 발생 - sessionId: {}", sessionId, e);
+            log.error("generateAdditionalQuestionsAsync 실행 중 예외 발생 - sessionId: {} - error={}", sessionId, e.getClass().getSimpleName());
         }
     }
 
@@ -330,11 +330,11 @@ public class InterviewAsyncService {
                                 question.saveTTSFileName(url);
                                 return true;
                             } catch (Exception e) {
-                                log.error("TTS 업로드 실패 - questionSeq: {}", question.getSeq(), e);
+                                log.error("TTS 업로드 실패 - questionSeq: {} - error={}", question.getSeq(), e.getClass().getSimpleName());
                                 return false;
                             }
                         }).exceptionally(ex -> {
-                            log.error("TTS 생성 실패 - questionSeq: {}", question.getSeq(), ex);
+                            log.error("TTS 생성 실패 - questionSeq: {} - error={}", question.getSeq(), ex.getClass().getSimpleName());
                             return false;
                         })
                 )
@@ -346,7 +346,7 @@ public class InterviewAsyncService {
         try {
             allDone.get();
         } catch (Exception e) {
-            log.error("TTS CompletableFuture 처리 중 예외 발생", e);
+            log.error("TTS CompletableFuture 처리 중 예외 발생 - error={}", e.getClass().getSimpleName());
         }
     }
 
@@ -354,7 +354,7 @@ public class InterviewAsyncService {
         try {
             session.addQuestion(newQuestions);
         } catch (Exception e) {
-            log.error("세션에 질문 추가 실패 - sessionId: {}", session.getId(), e);
+            log.error("세션에 질문 추가 실패 - sessionId: {} - error={}", session.getId(), e.getClass().getSimpleName());
             throw new CustomException(ErrorCode.QUESTION_SAVE_FAILED);
         }
     }
@@ -388,7 +388,7 @@ public class InterviewAsyncService {
             }
 
         } catch (Exception e) {
-            log.error("generateSummaryAsync 실행 중 예외 발생 - sessionId: {}", sessionId, e);
+            log.error("generateSummaryAsync 실행 중 예외 발생 - sessionId: {} - error={}", sessionId, e.getClass().getSimpleName());
         }
     }
 

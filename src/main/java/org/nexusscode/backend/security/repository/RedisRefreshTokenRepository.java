@@ -34,9 +34,8 @@ public class RedisRefreshTokenRepository {
     public void saveRefreshToken(String userId, String refreshToken, Duration ttl) {
         try {
             redisTemplate.opsForValue().set(getRefreshKey(userId), refreshToken, ttl);
-            log.info("Saved refresh token for {} with TTL {}", userId, ttl);
         } catch (Exception e) {
-            log.error("Failed to save refresh token for userId: {}", userId, e);
+            log.error("Failed to save refresh token - error={}", e.getClass().getSimpleName());
         }
     }
 
@@ -55,9 +54,9 @@ public class RedisRefreshTokenRepository {
             if (value instanceof String token) {
                 return Optional.of(token);
             }
-            log.warn("Refresh token is not a string for userId: {}", userId);
+            log.warn("Refresh token is not a string");
         } catch (Exception e) {
-            log.error("Failed to get refresh token for userId: {}", userId, e);
+            log.error("Failed to get refresh token - error={}", e.getClass().getSimpleName());
         }
         return Optional.empty();
     }
@@ -65,9 +64,8 @@ public class RedisRefreshTokenRepository {
     public void deleteRefreshToken(String userId) {
         try {
             redisTemplate.delete(getRefreshKey(userId));
-            log.info("Deleted refresh token for userId: {}", userId);
         } catch (Exception e) {
-            log.error("Failed to delete refresh token for userId: {}", userId, e);
+            log.error("Failed to delete refresh token - error={}", e.getClass().getSimpleName());
         }
     }
 }

@@ -18,6 +18,10 @@ public interface ResumeRepository extends JpaRepository<Resume, Long> {
     @Query("select r from Resume r where r.application.id = :applicationId")
     Optional<Resume> findByApplicationId(@Param("applicationId") Long applicationId);
 
+    @Query("select r from Resume r join fetch r.application a join fetch a.user " +
+           "where r.id = :id and r.user.id = :userId and a.user.id = :userId")
+    Optional<Resume> findOwnedWithApplication(Long id, Long userId);
+
     Resume findByApplication(JobApplication application);
 
     Resume findTopByUserOrderByModifiedAtDesc(User user);

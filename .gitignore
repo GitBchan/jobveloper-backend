@@ -39,3 +39,4 @@ out/
 .env
 ### load-test ###
 load-test/logs/
+load-test/local-results/

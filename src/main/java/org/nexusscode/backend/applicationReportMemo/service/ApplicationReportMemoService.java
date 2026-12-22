@@ -10,7 +10,7 @@ import org.nexusscode.backend.global.exception.CustomException;
 import org.nexusscode.backend.global.exception.ErrorCode;
 import org.nexusscode.backend.interview.client.GPTClient;
 import org.nexusscode.backend.interview.service.support.PromptType;
-import org.nexusscode.backend.resume.domain.Resume;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.nexusscode.backend.user.domain.User;
 import org.nexusscode.backend.user.repository.UserRepository;
 import org.nexusscode.backend.user.service.UserService;
@@ -36,6 +36,7 @@ public class ApplicationReportMemoService {
     private final ReportMemoInputSetRepository reportMemoInputSetRepository;
     private final UserRepository userRepository;
     private final GPTClient gptClient;
+    private final TransactionTemplate transaction;
     private final UserService userService;
 
     @Transactional
@@ -61,7 +62,6 @@ public class ApplicationReportMemoService {
                 .interviewDate(request.getInterviewDate())
                 .build();
         ApplicationReportMemo savedReportMemo = applicationReportMemoRepository.save(reportMemo);
-
 
         List<ReportMemoInputSet> inputSets = request.getMemoList().stream()
                 .map(memo -> ReportMemoInputSet.builder()
@@ -94,29 +94,17 @@ public class ApplicationReportMemoService {
                 .build();
     }
 
-    @Transactional
     public ReportMemoAnalysisResponse getAnalysisForGpt(Long userId, Long reportMemoId) {
-
-        ApplicationReportMemo reportMemo = applicationReportMemoRepository.findById(reportMemoId)
-                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
-
-        List<ReportMemoInputSet> inputSets = reportMemo.getInputSetList();
-        if (inputSets.isEmpty()) {
-            throw new CustomException(ErrorCode.NOT_FOUND);
-        }
-
-        String inputText = makeTextFromInputSets(inputSets);
-        System.out.println("=== 입력된 질문과 답변 ===");
-        System.out.println(inputText);
-        System.out.println("=====================");
+        String inputText = transaction.execute(status -> {
+            List<ReportMemoInputSet> inputs = ownedMemo(userId, reportMemoId).getInputSetList();
+            if (inputs.isEmpty()) {
+                throw new CustomException(ErrorCode.NOT_FOUND);
+            }
+            return makeTextFromInputSets(inputs);
+        });
 
         PromptTemplate promptTemplate = buildPrompt(PromptType.REPORT_MEMO, 0);
         Map<String, String> analysisResult = gptClient.generateReportMemoAnalysis(inputText, promptTemplate);
-
-        System.out.println("=== GPT 분석 결과 ===");
-        System.out.println("강점/약점: " + analysisResult.getOrDefault("prosAndCons", ""));
-        System.out.println("분석 결과: " + analysisResult.getOrDefault("analysisResult", ""));
-        System.out.println("=================");
 
         if (analysisResult == null || analysisResult.isEmpty()) {
             throw new CustomException(ErrorCode.GPT_ANALYSIS_FAILED);
@@ -125,23 +113,18 @@ public class ApplicationReportMemoService {
         String prosAndCons = analysisResult.getOrDefault("prosAndCons", "");
         String analysisResultText = analysisResult.getOrDefault("analysisResult", "");
 
-        // System.out.println("=== 저장할 데이터 ===");
-        // System.out.println("강점/약점: " + prosAndCons);
-        // System.out.println("분석 결과: " + analysisResultText);
-        // System.out.println("=================");
-
-        reportMemo.updateAnalysisResult(prosAndCons, analysisResultText);
-        applicationReportMemoRepository.save(reportMemo);
-
-        // System.out.println("=== 저장된 데이터 ===");
-        // System.out.println("강점/약점: " + reportMemo.getProsAndCons());
-        // System.out.println("분석 결과: " + reportMemo.getAnalysisResult());
-        // System.out.println("=================");
+        transaction.executeWithoutResult(status ->
+                ownedMemo(userId, reportMemoId).updateAnalysisResult(prosAndCons, analysisResultText));
 
         return ReportMemoAnalysisResponse.builder()
                 .prosAndCons(prosAndCons)
                 .analysisResult(analysisResultText)
                 .build();
+    }
+
+    private ApplicationReportMemo ownedMemo(Long userId, Long reportMemoId) {
+        return applicationReportMemoRepository.findByIdAndUser_Id(reportMemoId, userId)
+                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
     }
 
     private String makeTextFromInputSets(List<ReportMemoInputSet> inputSets) {
@@ -213,7 +196,7 @@ public class ApplicationReportMemoService {
     public void saveReportMemoInArchive(Long userId, Long reportMemoId) {
         User user = userService.findById(userId);
         ApplicationReportMemo reportMemo = findById(reportMemoId);
-        if(reportMemo.getUser() != user) {
+        if (!user.getId().equals(reportMemo.getUser().getId())) {
             throw new CustomException(ErrorCode.NOT_UNAUTHORIZED_REPORT_MEMO);
         }
 
@@ -228,7 +211,7 @@ public class ApplicationReportMemoService {
     public void cancelReportMemoFromArchieve(Long userId,Long reportMemoId) {
         User user = userService.findById(userId);
         ApplicationReportMemo reportMemo = findById(reportMemoId);
-        if(reportMemo.getUser() != user) {
+        if (!user.getId().equals(reportMemo.getUser().getId())) {
             throw new CustomException(ErrorCode.NOT_UNAUTHORIZED_RESUME);
         }
         if(!reportMemo.isSaved()) {

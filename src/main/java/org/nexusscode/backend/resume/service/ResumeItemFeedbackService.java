@@ -22,7 +22,7 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +32,7 @@ public class ResumeItemFeedbackService {
     private final ResumeService resumeService;
     private final SurveyResultService surveyResultService;
     private final ChatClient chatClient;
+    private final TransactionTemplate transaction;
     private final ResumeItemRepository resumeItemRepository;
     private final ResumeItemFeedbackRepository resumeItemFeedbackRepository;
     private final ResumeFeedbackLimiterService resumeFeedbackLimiterService;
@@ -117,32 +118,32 @@ public class ResumeItemFeedbackService {
         }
     }
 
-    @Transactional
-    public ResumeItemFeedbackResponseDto updateResumeItemFeedback(Long userId, Long resumeItemId, ResumeItemRequestDto resumeItemRequestDto) {
-        User user = userService.findById(userId);
-        ResumeItem resumeItem = resumeItemRepository.findById(resumeItemId).orElseThrow(
-            ()-> new CustomException(ErrorCode.NOT_FOUND_RESUME_ITEM)
-        );
-        if(resumeItem.getResume().getUser()!=user){
-            throw new CustomException(ErrorCode.NOT_UNAUTHORIZED_RESUME);
-        }
-        ResumeFeedbackLimiterService.Reservation reservation = resumeFeedbackLimiterService.checkLimit(user.getId());
-        resumeItem.updateResumeItem(resumeItemRequestDto);
-        resumeItem.updateAiCount();
+    public ResumeItemFeedbackResponseDto updateResumeItemFeedback(Long userId, Long resumeItemId, ResumeItemRequestDto request) {
+        JobApplication application = transaction.execute(status ->
+                ownedItem(resumeItemId, userId).getResume().getApplication());
+        String feedbackText = resumeFeedbackLimiterService.withReservation(userId, 1, reservation -> {
+            String text = createResumeFeedback(application, request.getQuestion(), request.getAnswer());
+            reservation.markUsed();
+            return text;
+        });
 
-        String feedbackText = createResumeFeedback(resumeItem.getResume().getApplication(),resumeItemRequestDto.getQuestion(),resumeItemRequestDto.getAnswer());
-        reservation.markUsed();
-        ResumeItemFeedback feedback = ResumeItemFeedback.builder()
-            .resumeItem(resumeItem)
-            .feedbackText(feedbackText)
-            .build();
-        resumeItemFeedbackRepository.save(feedback);
-        resumeItem.addResumeItemFeedback(feedback);
-        resumeItemRepository.save(resumeItem);
-        resumeItem.getResume().updateAiCount();
-        resumeService.save(resumeItem.getResume());
-        userStatService.incrementResumeCount(userId);
-        return new ResumeItemFeedbackResponseDto(feedback);
+        return transaction.execute(status -> {
+            ResumeItem item = ownedItem(resumeItemId, userId);
+            item.updateResumeItem(request);
+            item.updateAiCount();
+            ResumeItemFeedback feedback = ResumeItemFeedback.builder()
+                    .resumeItem(item).feedbackText(feedbackText).build();
+            resumeItemFeedbackRepository.save(feedback);
+            item.addResumeItemFeedback(feedback);
+            item.getResume().updateAiCount();
+            userStatService.incrementResumeCount(userId);
+            return new ResumeItemFeedbackResponseDto(feedback);
+        });
+    }
+
+    private ResumeItem ownedItem(Long resumeItemId, Long userId) {
+        return resumeItemRepository.findOwnedWithApplication(resumeItemId, userId)
+                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND_RESUME_ITEM));
     }
 
     public ResumeItemFeedbackResponseDto getResumeItemLatestFeedback(Long userId,Long resumeItemId) {
@@ -150,7 +151,7 @@ public class ResumeItemFeedbackService {
         ResumeItem resumeItem = resumeItemRepository.findById(resumeItemId).orElseThrow(
             ()-> new CustomException(ErrorCode.NOT_FOUND_RESUME_ITEM)
         );
-        if(resumeItem.getResume().getUser()!=user){
+        if (!user.getId().equals(resumeItem.getResume().getUser().getId())) {
             throw new CustomException(ErrorCode.NOT_UNAUTHORIZED_RESUME);
         }
         ResumeItemFeedback resumeItemFeedback = resumeItemFeedbackRepository.findTopByResumeItemOrderByCreatedAtDesc(resumeItem);

@@ -3,6 +3,7 @@ package org.nexusscode.backend.resume.service;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.function.Function;
 import java.util.concurrent.atomic.AtomicInteger;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -67,19 +68,17 @@ public class ResumeFeedbackLimiterService {
      * 트랜잭션이 롤백되면 예약 - 사용 만큼만 돌려준다.
      */
     public static final class Reservation {
+        private final String key;
         private final int amount;
         private final AtomicInteger used = new AtomicInteger();
 
-        private Reservation(int amount) {
+        private Reservation(String key, int amount) {
+            this.key = key;
             this.amount = amount;
         }
 
         public void markUsed() {
             used.updateAndGet(u -> Math.min(amount, u + 1));
-        }
-
-        int unused() {
-            return amount - used.get();
         }
     }
 
@@ -90,36 +89,49 @@ public class ResumeFeedbackLimiterService {
 
     /** 문항 amount 개 분량을 한 번에 차감한다. 남은 횟수가 모자라면 차감 없이 429. */
     public Reservation reserve(Long userId, int amount) {
-        Reservation reservation = new Reservation(Math.max(amount, 0));
+        Reservation reservation = new Reservation(keyOf(userId), Math.max(amount, 0));
         if (amount <= 0) {
             return reservation;
         }
-        String key = keyOf(userId); // 자정을 넘겨 롤백돼도 예약한 날의 키에서 돌려주도록 지금 정한다
+        String key = reservation.key; // 자정을 넘겨 롤백돼도 예약한 날의 키에서 돌려주도록 지금 정한다
         Long result = redisTemplate.execute(RESERVE, List.of(key), amount, DAILY_LIMIT, WINDOW.toMillis());
         if (result == null || result < 0) {
             throw new CustomException(ErrorCode.API_RATE_LIMIT_EXCEEDED);
         }
-        refundUnusedOnRollback(key, reservation);
+        refundUnusedOnRollback(reservation);
         return reservation;
     }
 
-    private void refundUnusedOnRollback(String key, Reservation reservation) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            return;
+    // DB 트랜잭션 없이 호출하는 첨삭도 중간 실패 시 미사용분만 반환한다.
+    public <T> T withReservation(Long userId, int amount, Function<Reservation, T> work) {
+        Reservation reservation = reserve(userId, amount);
+        try {
+            return work.apply(reservation);
+        } finally {
+            refundUnused(reservation);
         }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                int unused = reservation.unused();
-                if (status != STATUS_ROLLED_BACK || unused <= 0) {
-                    return;
+    }
+
+    private void refundUnusedOnRollback(Reservation reservation) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_ROLLED_BACK) {
+                        refundUnused(reservation);
+                    }
                 }
-                try {
-                    redisTemplate.execute(RELEASE, List.of(key), unused);
-                } catch (Exception e) {
-                    log.warn("첨삭 한도 환불 실패 - key: {}, amount: {}", key, unused, e);
-                }
-            }
-        });
+            });
+        }
+    }
+
+    private void refundUnused(Reservation reservation) {
+        int unused = reservation.amount - reservation.used.getAndSet(reservation.amount);
+        if (unused <= 0) return;
+        try {
+            redisTemplate.execute(RELEASE, List.of(reservation.key), unused);
+        } catch (Exception e) {
+            log.warn("첨삭 한도 환불 실패 - amount: {} - error={}", unused, e.getClass().getSimpleName());
+        }
     }
 }

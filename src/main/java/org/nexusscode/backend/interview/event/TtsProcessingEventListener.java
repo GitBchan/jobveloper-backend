@@ -33,17 +33,17 @@ public class TtsProcessingEventListener {
                             String url = awsService.uploadTtsAudio(voiceFile);
                             question.saveTTSFileName(url);
                             interviewQuestionService.updateQuestion(question);
-                            log.info("TTS 처리 완료 - questionId: {}, url: {}", question.getId(), url);
+                            log.info("TTS 처리 완료 - questionId: {}", question.getId());
                         } catch (Exception e) {
-                            log.error("TTS 업로드 실패 - questionId: {}", question.getId(), e);
+                            log.error("TTS 업로드 실패 - questionId: {} - error={}", question.getId(), e.getClass().getSimpleName());
                         }
                         return null;
                     }).exceptionally(ex -> {
-                        log.error("TTS 처리 실패 - questionId: {}", question.getId(), ex);
+                        log.error("TTS 처리 실패 - questionId: {} - error={}", question.getId(), ex.getClass().getSimpleName());
                         return null;
                     });
         } catch (Exception e) {
-            log.error("TTS 처리 중 예외 - questionId: {}", question.getId(), e);
+            log.error("TTS 처리 중 예외 - questionId: {} - error={}", question.getId(), e.getClass().getSimpleName());
         }
     }
 }

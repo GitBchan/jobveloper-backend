@@ -1,25 +1,26 @@
 #!/usr/bin/env bash
-# 부하 테스트가 아닌 항목(1·2·4·8)을 HTTP로 재현해 기록한다.
+# 부하 테스트가 아닌 항목(1·4·8)을 HTTP로 재현해 기록한다.
 # 사용법: ./load-test/repro-before.sh before|after   (seed.sh 이후 실행)
 set -euo pipefail
+umask 077
 
 LABEL="${1:?label (before|after) required}"
 DIR="$(cd "$(dirname "$0")" && pwd)"
-OUT="$DIR/results/$LABEL/repro.txt"
-APP_LOG="$DIR/logs/app.log"
+[[ "$LABEL" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || { echo "Invalid label" >&2; exit 2; }
+OUT="$DIR/local-results/$LABEL/repro.txt"
 BASE_URL="${BASE_URL:-http://localhost:8080}"
 MYSQL=(docker compose -f "$DIR/docker-compose.yml" exec -T mysql mysql --default-character-set=utf8mb4 -ult -plt jobveloper_lt --silent --skip-column-names)
 mkdir -p "$(dirname "$OUT")"
 : > "$OUT"
 log() { echo "$*" | tee -a "$OUT"; }
 
-login() {  # prints: token userId ; saves cookie jar to $2
-  curl -s -c "$2" -X POST "$BASE_URL/api/user/login" -d "username=$1&password=loadtest1234!" \
-    | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["accessToken"], d["userId"])'
-}
-JAR_A="$(mktemp)"; JAR_B="$(mktemp)"
-read -r TOKEN_A USER_A <<< "$(login lt-a@example.com "$JAR_A")"
-read -r TOKEN_B USER_B <<< "$(login lt-b@example.com "$JAR_B")"
+source "$DIR/session.sh"
+session=$(login lt-a@example.com)
+read -r TOKEN_A USER_A REFRESH_A <<< "$session"
+[[ -n "$REFRESH_A" ]] || { echo "Missing refresh cookie" >&2; exit 1; }
+session=$(login lt-b@example.com)
+read -r TOKEN_B USER_B _ <<< "$session"
+unset session
 
 # A 소유의 면접 세션 2개(질문·요약 포함)를 만든다.
 APP_A="$("${MYSQL[@]}" -e "SELECT MIN(id) FROM job_applications WHERE user_id=$USER_A" 2>/dev/null)"
@@ -44,11 +45,8 @@ SELECT NOW(), NOW(), 'A의 답변 피드백(비공개)', b'1', b'1', a.id
 FROM interview_answer a JOIN interview_question q ON a.question_id=q.id JOIN interview_session s ON q.session_id=s.id WHERE s.user_id=$USER_A;
 SQL
 SESSION_A="$("${MYSQL[@]}" -e "SELECT MIN(id) FROM interview_session WHERE user_id=$USER_A" 2>/dev/null)"
-log "label=$LABEL userA=$USER_A userB=$USER_B applicationA=$APP_A sessionA=$SESSION_A"
-
-req() {  # method url token userId -> "status body(앞 160자)"
-  local resp; resp=$(curl -s -w $'\n%{http_code}' -X "$1" "$2" -H "Authorization: Bearer $3" -H "userId: $4")
-  echo "$(tail -n1 <<< "$resp") $(sed '$d' <<< "$resp" | cut -c1-160)"
+req() {
+  authenticated_request "$3" "$4" "" -w '%{http_code}' -X "$1" "$2"
 }
 
 log ""
@@ -62,17 +60,10 @@ log "A 삭제 요청 뒤 A 세션 DB 존재: $("${MYSQL[@]}" -e "SELECT COUNT(*)
 
 log ""
 log "## 8. 이어하기·최근 면접 (A는 세션 $("${MYSQL[@]}" -e "SELECT COUNT(*) FROM interview_session WHERE user_id=$USER_A" 2>/dev/null)개)"
-log "이어하기 GET /api/interview/$APP_A/connection: $(req GET "$BASE_URL/api/interview/$APP_A/connection" "$TOKEN_A" "$USER_A")"
+log "이어하기 GET /api/interview/{id}/connection: $(req GET "$BASE_URL/api/interview/$APP_A/connection" "$TOKEN_A" "$USER_A")"
 log "최근 면접 GET /api/interview/recent:          $(req GET "$BASE_URL/api/interview/recent" "$TOKEN_A" "$USER_A")"
 
 log ""
 log "## 4. 토큰 갱신"
-log "갱신 요청(쿠키+유효 access): $(curl -s -b "$JAR_A" -w ' [%{http_code}]' -X POST "$BASE_URL/api/member/refresh" -H "Authorization: Bearer $TOKEN_A" | cut -c1-200)"
-
-log ""
-log "## 2. 토큰·로그 노출"
-PAYLOAD_KEYS=$(cut -d. -f2 <<< "$TOKEN_A" | python3 -c 'import sys,base64,json; s=sys.stdin.read().strip(); s+="="*(-len(s)%4); print(sorted(json.loads(base64.urlsafe_b64decode(s)).keys()))')
-log "access token payload keys: $PAYLOAD_KEYS"
-log "앱 로그의 'JWT Claims' 줄 수: $(grep -c 'JWT Claims' "$APP_LOG" || true) (그중 password=\$2a 포함: $(grep 'JWT Claims' "$APP_LOG" | grep -c 'password=\$2a' || true))"
-
-rm -f "$JAR_A" "$JAR_B"
+code=$(authenticated_request "$TOKEN_A" "$USER_A" "$REFRESH_A" -w '%{http_code}' -X POST "$BASE_URL/api/member/refresh")
+log "갱신 요청 HTTP $code"

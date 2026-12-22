@@ -51,7 +51,7 @@ public class GPTClient {
 
             return content;
         }catch (Exception e) {
-            log.error(e);
+            log.error("GPT 요청 실패 - error={}", e.getClass().getSimpleName());
             throw new CustomException(ErrorCode.GPT_RESPONSE_ERROR);
         }
     }
@@ -102,7 +102,6 @@ public class GPTClient {
     }
 
     private Map<String, String> parseGptAdviceResponse(String responseText) {
-        log.info(responseText);
         List<String> feedbackLines = new ArrayList<>();
         List<String> blindKeywords = new ArrayList<>();
         String isCompleteAnswer = "false";
@@ -199,7 +198,6 @@ public class GPTClient {
     );
 
     public Map<String, String> parseFeedback(String fullText) {
-        log.info(fullText);
         Map<String, String> result = new LinkedHashMap<>();
 
         String titlePattern = SECTION_TITLES.stream()
@@ -268,7 +266,6 @@ public class GPTClient {
     }
 
     private Map<String, String> parseReportMemoResponse(String responseText) {
-        log.info(responseText);
         String prosAndCons = "";
         String analysisResult = "";
 

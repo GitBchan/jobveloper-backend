@@ -18,10 +18,10 @@ public class AdviceEventListener {
     @EventListener
     public void handleAdviceEvent(AdviceGenerationEvent event) {
         try {
-            log.info("이벤트 수신 - 비동기 처리 시작: questionId={}, audioUrl={}", event.getQuestionId(), event.getAudioUrl());
+            log.info("이벤트 수신 - 비동기 처리 시작: questionId={}", event.getQuestionId());
             interviewAsyncService.generateAdviceAsync(event.getQuestionId(), event.getAudioUrl());
         } catch (Exception e) {
-            log.error("Advice 비동기 처리 중 예외", e);
+            log.error("Advice 비동기 처리 중 예외 - error={}", e.getClass().getSimpleName());
         }
     }
 }

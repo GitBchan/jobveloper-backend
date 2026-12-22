@@ -33,7 +33,7 @@ public class AdviceDispatchMarker {
         try {
             redisTemplate.opsForValue().set(keyOf(questionId), "1", DISPATCH_TTL);
         } catch (Exception e) {
-            log.warn("평가 대기열 표시 실패 - questionId: {}", questionId, e);
+            log.warn("평가 대기열 표시 실패 - questionId: {} - error={}", questionId, e.getClass().getSimpleName());
         }
     }
 
@@ -42,7 +42,7 @@ public class AdviceDispatchMarker {
         try {
             return Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(keyOf(questionId), "1", DISPATCH_TTL));
         } catch (Exception e) {
-            log.warn("평가 대기열 표시 확인 실패 - questionId: {}", questionId, e);
+            log.warn("평가 대기열 표시 확인 실패 - questionId: {} - error={}", questionId, e.getClass().getSimpleName());
             return true;
         }
     }

@@ -2,6 +2,7 @@
 // 페이지 크기(SIZE)를 바꿔 가며 같은 조건에서 응답시간을 비교한다.
 // 앞의 warmup 구간(JIT 워밍업)은 집계에서 빼고 measure 구간만 본다.
 import http from 'k6/http';
+export { handleSummary } from './lib/summary.js';
 import { check } from 'k6';
 import { login, authHeaders, BASE_URL } from './lib/auth.js';
 

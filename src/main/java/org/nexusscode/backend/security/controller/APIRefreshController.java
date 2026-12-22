@@ -50,17 +50,17 @@ public class APIRefreshController {
             throw new CustomException(ErrorCode.TOKEN_INVALID);
         }
 
-        if (authHeader == null || authHeader.length() < 7) {
+        if (authHeader == null || !authHeader.startsWith("Bearer ") || authHeader.length() == 7) {
             throw new CustomException(ErrorCode.TOKEN_INVALID);
         }
 
         String accessToken = authHeader.substring(7);
 
-        Map<String, Object> claims = jwtProvider.validateToken(refreshToken);
+        Map<String, Object> claims = jwtProvider.validateRefreshToken(refreshToken);
         String userId = String.valueOf(UserDTO.userIdOf(claims));
         String name = (String) claims.get("name");
 
-        if (!isExpired(accessToken)) {
+        if (!jwtProvider.needsRefresh(accessToken, UserDTO.userIdOf(claims))) {
             return ResponseEntity.ok(new CommonResponse<>("accessToken이 아직 만료되지 않았습니다..", 200, new TokenResponseDTO(accessToken, userId, name)));
         }
 
@@ -97,14 +97,5 @@ public class APIRefreshController {
         long expEpochSeconds = ((Number) claims.get("exp")).longValue();
         long leftMillis = expEpochSeconds * 1000 - System.currentTimeMillis();
         return Duration.ofMillis(leftMillis).toMinutes() < ROTATE_WHEN_LEFT_MINUTES;
-    }
-
-    private boolean isExpired(String token) {
-        try {
-            jwtProvider.validateToken(token);
-            return false;
-        } catch (CustomException e) {
-            return ErrorCode.EXPIRED_JWT.getMessage().equals(e.getMessage());
-        }
     }
 }

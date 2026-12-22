@@ -78,7 +78,7 @@ public class AwsClient {
             switch (job.transcriptionJobStatus()) {
                 case COMPLETED: return job;
                 case FAILED:
-                    log.error("STT 실패: {}", job.failureReason());
+                    log.error("STT 변환 실패");
                     throw new CustomException(ErrorCode.STT_FAILED);
             }
 
@@ -154,7 +154,7 @@ public class AwsClient {
         if (url.endsWith(".m4a")) return "m4a";
         if (url.endsWith(".wav")) return "wav";
         if (url.endsWith(".flac")) return "flac";
-        log.error("지원하지 않는 오디오 형식입니다: " + url);
+        log.error("지원하지 않는 오디오 형식입니다");
         throw new IllegalArgumentException("지원하지 않는 오디오 형식입니다: " + url);
     }
 
@@ -207,7 +207,7 @@ public class AwsClient {
             return presigner.presignGetObject(presignRequest).url().toString();
 
         } catch (Exception e) {
-            log.error("Presigned URL 생성 실패 - path: {}/{}", prefixPath, fileName, e);
+            log.error("Presigned URL 생성 실패 - error={}", e.getClass().getSimpleName());
             throw new RuntimeException("Presigned URL 생성 실패");
         }
     }
@@ -235,7 +235,7 @@ public class AwsClient {
             return presigner.presignPutObject(presignRequest).url().toString();
 
         } catch (Exception e) {
-            log.error("Presigned PUT URL 생성 실패 - path: {}/{}", prefixPath, fileName, e);
+            log.error("Presigned PUT URL 생성 실패 - error={}", e.getClass().getSimpleName());
             throw new RuntimeException("Presigned URL 생성 실패");
         }
     }
@@ -257,7 +257,7 @@ public class AwsClient {
 
             s3Client.putObject(putRequest, RequestBody.fromBytes(audioData));
         } catch (Exception e) {
-            log.error("TTS S3 업로드 실패 - key: {}", key, e);
+            log.error("TTS S3 업로드 실패 - error={}", e.getClass().getSimpleName());
             throw new CustomException(ErrorCode.S3_UPLOAD_FAILED);
         }
     }

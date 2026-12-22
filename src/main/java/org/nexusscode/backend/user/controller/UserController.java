@@ -130,7 +130,7 @@ public class UserController {
         }
 
         String token = authHeader.substring(7);
-        Map<String, Object> claims = jwtProvider.validateToken(token);
+        Map<String, Object> claims = jwtProvider.validateAccessToken(token);
 
         Long userId = ((Number) claims.get("userId")).longValue();
 

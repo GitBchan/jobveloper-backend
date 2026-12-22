@@ -69,7 +69,7 @@ public class InterviewController {
     @PreAuthorize("#userId == principal.userId")
     @GetMapping("/voice-presign")
     public ResponseEntity<CommonResponse<Map<String, String>>> getUploadPresignUrlPath(@RequestParam String fileName, @RequestHeader Long userId) {
-        Map<String, String> url = Map.of("url", interviewService.getUserVoicePreSignUrl(fileName));
+        Map<String, String> url = Map.of("url", interviewService.getUserVoicePreSignUrl(fileName, userId));
         return ResponseEntity.ok(new CommonResponse<>("Presigned URL 생성 완료", 200, url));
     }
 
@@ -77,7 +77,7 @@ public class InterviewController {
     @PreAuthorize("#userId == principal.userId")
     @GetMapping("/voice-putpresign")
     public ResponseEntity<CommonResponse<Map<String, String>>> getUploadPutPresignUrlPath(@RequestParam String fileName, @RequestHeader Long userId) {
-        Map<String, String> url = Map.of("url", interviewService.getUserVoicePutPreSignUrl(fileName));
+        Map<String, String> url = Map.of("url", interviewService.getUserVoicePutPreSignUrl(fileName, userId));
         return ResponseEntity.ok(new CommonResponse<>("Presigned URL 생성 완료", 200, url));
     }
 
@@ -85,7 +85,7 @@ public class InterviewController {
     @PreAuthorize("#userId == principal.userId")
     @GetMapping("/tts-presign")
     public ResponseEntity<CommonResponse<Map<String, String>>> getAccessPresignUrlPath(@RequestParam String fileName, @RequestHeader Long userId) {
-        Map<String, String> url = Map.of("url", interviewService.getAIVoicePreSignUrl(fileName));
+        Map<String, String> url = Map.of("url", interviewService.getAIVoicePreSignUrl(fileName, userId));
         return ResponseEntity.ok(new CommonResponse<>("Presigned URL 생성 완료", 200, url));
     }
 

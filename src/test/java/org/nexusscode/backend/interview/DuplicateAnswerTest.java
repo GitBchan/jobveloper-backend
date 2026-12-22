@@ -40,8 +40,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  */
 class DuplicateAnswerTest extends IntegrationTestSupport {
 
-    private static final String AUDIO = "https://bucket.s3.ap-northeast-2.amazonaws.com/user-voice/answer-1.webm";
-    private static final String OTHER_AUDIO = "https://bucket.s3.ap-northeast-2.amazonaws.com/user-voice/answer-2.webm";
+    private static final String AUDIO = "answer-1.webm";
+    private static final String OTHER_AUDIO = "answer-2.webm";
 
     record Fixture(TestUser user, String token, Long questionId) {}
 
@@ -58,6 +58,18 @@ class DuplicateAnswerTest extends IntegrationTestSupport {
         // 질문 수를 넉넉히 둬서 첫 질문 평가가 추가 질문·요약 후처리를 타지 않게 한다.
         Long sessionId = createSession(user, applicationId, 10, false, "NOW()");
         return new Fixture(user, accessTokenFor(user), questionIdsOf(sessionId).get(0));
+    }
+
+    @Test
+    void onlyOwnedRecordingCanBeSubmitted() throws Exception {
+        Fixture f = fixture();
+        String prefix = "https://test-bucket.s3.ap-northeast-2.amazonaws.com/user-voice/users/";
+        assertThat(submit(f, prefix + (f.user().id() + 1) + "/" + AUDIO).getResponse().getStatus()).isEqualTo(400);
+        assertThat(submit(f, "https://example.invalid/" + AUDIO).getResponse().getStatus()).isEqualTo(400);
+        assertThat(answerCount(f)).isZero();
+        assertThat(submit(f, prefix + f.user().id() + "/" + AUDIO).getResponse().getStatus()).isEqualTo(200);
+        assertThat(submit(f, AUDIO).getResponse().getStatus()).isEqualTo(200);
+        assertThat(answerCount(f)).isOne();
     }
 
     private MvcResult submit(Fixture f, String audioUrl) throws Exception {
@@ -142,7 +154,7 @@ class DuplicateAnswerTest extends IntegrationTestSupport {
         assertThat(pass.getResponse().getStatus()).isEqualTo(409);
         assertThat(answerCount(f)).isEqualTo(1);
         assertThat(answerRow(f).get("answer_status")).isNotEqualTo("PASS");
-        assertThat(answerRow(f).get("audio_url")).isEqualTo(AUDIO);
+        assertThat(answerRow(f).get("audio_url")).isEqualTo("s3://test-bucket/user-voice/users/" + f.user().id() + "/" + AUDIO);
     }
 
     @Test
@@ -171,7 +183,7 @@ class DuplicateAnswerTest extends IntegrationTestSupport {
         MvcResult other = submit(f, OTHER_AUDIO);
 
         assertThat(other.getResponse().getStatus()).isEqualTo(409);
-        assertThat(answerRow(f).get("audio_url")).isEqualTo(AUDIO);
+        assertThat(answerRow(f).get("audio_url")).isEqualTo("s3://test-bucket/user-voice/users/" + f.user().id() + "/" + AUDIO);
     }
 
     @Test

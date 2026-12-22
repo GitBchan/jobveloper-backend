@@ -75,7 +75,7 @@ public class JWTCheckFilter extends OncePerRequestFilter {
         }
 
         try {
-            Map<String, Object> claims = jwtProvider.validateToken(authHeader.substring(7));
+            Map<String, Object> claims = jwtProvider.validateAccessToken(authHeader.substring(7));
             UserDTO principal = UserDTO.fromClaims(claims);
 
             UsernamePasswordAuthenticationToken authentication =
@@ -86,7 +86,7 @@ public class JWTCheckFilter extends OncePerRequestFilter {
             reject(request, response, e);
             return;
         } catch (Exception e) {
-            log.warn("JWT 처리 중 오류 - uri={}, error={}", request.getRequestURI(), e.getClass().getSimpleName());
+            log.warn("JWT 처리 중 오류 - error={}", e.getClass().getSimpleName());
             reject(request, response, new CustomException(ErrorCode.JWT_VALIDATION_ERROR));
             return;
         }
@@ -99,7 +99,7 @@ public class JWTCheckFilter extends OncePerRequestFilter {
      * 응답을 직접 401 로 쓰고 체인을 멈춘다. 로그에는 토큰·claims 를 남기지 않는다.
      */
     private void reject(HttpServletRequest request, HttpServletResponse response, CustomException e) throws IOException {
-        log.debug("JWT 인증 실패 - uri={}, reason={}", request.getRequestURI(), e.getMessage());
+        log.debug("JWT 인증 실패 - reason={}", e.getClass().getSimpleName());
         SecurityContextHolder.clearContext();
         request.setAttribute("customException", e);
         authenticationEntryPoint.commence(request, response, new BadCredentialsException(e.getMessage()));

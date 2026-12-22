@@ -66,3 +66,8 @@ oauth:
 # 주기 작업(음성 평가 재시작 복구)은 끄고, 테스트에서 직접 호출한다.
 scheduling:
   enabled: false
+
+aws:
+  s3:
+    bucket-name: test-bucket
+    user-upload-path: user-voice

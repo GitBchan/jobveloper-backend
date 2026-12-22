@@ -53,7 +53,7 @@ public class RefreshTokenFilter extends OncePerRequestFilter {
                     .findFirst()
                     .orElseThrow(() -> new CustomException(ErrorCode.TOKEN_INVALID));
 
-            Map<String, Object> claims = jwtProvider.validateToken(refreshToken);
+            Map<String, Object> claims = jwtProvider.validateRefreshToken(refreshToken);
             String userId = String.valueOf(UserDTO.userIdOf(claims));
 
             String storedToken = redisRefreshTokenRepository.getRefreshToken(userId)
@@ -75,7 +75,7 @@ public class RefreshTokenFilter extends OncePerRequestFilter {
     }
 
     private void reject(HttpServletRequest request, HttpServletResponse response, CustomException e) throws IOException {
-        log.info("갱신 토큰 거부 - reason={}", e.getMessage());
+        log.info("갱신 토큰 거부 - reason={}", e.getClass().getSimpleName());
         request.setAttribute("customException", e);
         authenticationEntryPoint.commence(request, response, new BadCredentialsException(e.getMessage()));
     }

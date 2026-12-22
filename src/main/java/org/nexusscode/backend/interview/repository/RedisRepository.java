@@ -19,7 +19,7 @@ public class RedisRepository {
         try {
             redisTemplate.opsForHash().put(key, hashKey.toString(), value);
         } catch (Exception e) {
-            log.error("Failed to put hash entry for key: {}, hashKey: {}", key, hashKey, e);
+            log.error("Failed to put hash entry - error={}", e.getClass().getSimpleName());
         }
     }
 
@@ -30,7 +30,7 @@ public class RedisRepository {
                 return Optional.of(clazz.cast(value));
             }
         } catch (Exception e) {
-            log.error("Failed to get hash value for key: {}, hashKey: {}", key, hashKey, e);
+            log.error("Failed to get hash value - error={}", e.getClass().getSimpleName());
         }
         return Optional.empty();
     }
@@ -43,7 +43,7 @@ public class RedisRepository {
         try {
             redisTemplate.delete(key);
         } catch (Exception e) {
-            log.error("Failed to delete hash key: {}", key, e);
+            log.error("Failed to delete hash key - error={}", e.getClass().getSimpleName());
         }
     }
 

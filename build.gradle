@@ -68,6 +68,14 @@ tasks.named('test') {
     useJUnitPlatform()
     // 테스트는 load-test/docker-compose.yml 의 일회용 MySQL/Redis 를 쓴다 (src/test/resources/application-test.yml).
     systemProperty 'spring.profiles.active', 'test'
+    // 로컬 AWS 프로필과 인스턴스 메타데이터 없이 SDK 빈을 초기화한다.
+    environment 'AWS_REGION', 'ap-northeast-2'
+    environment 'AWS_ACCESS_KEY_ID', 'dummy'
+    environment 'AWS_SECRET_ACCESS_KEY', 'dummy'
+    environment 'AWS_EC2_METADATA_DISABLED', 'true'
+    environment 'AWS_ENDPOINT_URL', 'http://127.0.0.1:9'
+    environment.remove('AWS_PROFILE')
+    environment.remove('AWS_SESSION_TOKEN')
     testLogging {
         events 'passed', 'skipped', 'failed'
         showStandardStreams = false

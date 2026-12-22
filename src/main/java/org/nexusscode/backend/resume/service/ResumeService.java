@@ -46,7 +46,7 @@ public class ResumeService {
         JobApplication application = applicationRepository.findById(applicationId).orElseThrow(
             ()->new CustomException(ErrorCode.NOT_FOUND_APPLICATION)
         );
-        if(application.getUser()!=user){
+        if (!user.getId().equals(application.getUser().getId())) {
             throw new CustomException(ErrorCode.NOT_UNAUTHORIZED_APPLICATION);
         }
         Resume resume = findResumeByApplication(application);
@@ -67,7 +67,7 @@ public class ResumeService {
     public void deleteResume(Long userId,Long resumeId) {
         User user = userService.findById(userId);
         Resume resume = findById(resumeId);
-        if(resume.getUser()!=user){
+        if (!user.getId().equals(resume.getUser().getId())) {
             throw new CustomException(ErrorCode.NOT_UNAUTHORIZED_RESUME);
         }
         resumeRepository.delete(resume);
@@ -77,7 +77,7 @@ public class ResumeService {
     public void saveResumeInArchieve(Long userId,Long resumeId) {
         User user = userService.findById(userId);
         Resume resume = findById(resumeId);
-        if(resume.getUser()!=user){
+        if (!user.getId().equals(resume.getUser().getId())) {
             throw new CustomException(ErrorCode.NOT_UNAUTHORIZED_RESUME);
         }
 
@@ -92,7 +92,7 @@ public class ResumeService {
     public void cancelResumeFromArchieve(Long userId,Long resumeId) {
         User user = userService.findById(userId);
         Resume resume = findById(resumeId);
-        if(resume.getUser()!=user){
+        if (!user.getId().equals(resume.getUser().getId())) {
             throw new CustomException(ErrorCode.NOT_UNAUTHORIZED_RESUME);
         }
         if(!resume.isSaved()){
@@ -100,6 +100,11 @@ public class ResumeService {
         }
         resume.updateSaveStatus(false);
         resumeRepository.save(resume);
+    }
+
+    public Resume findOwnedWithApplication(Long resumeId, Long userId) {
+        return resumeRepository.findOwnedWithApplication(resumeId, userId)
+                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND_RESUME));
     }
 
     public Resume findById(Long id) {

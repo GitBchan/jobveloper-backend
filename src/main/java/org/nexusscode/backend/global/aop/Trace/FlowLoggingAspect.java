@@ -56,7 +56,7 @@ public class FlowLoggingAspect {
             if (status != null) {
                 logTrace.exception(status, e);
             } else {
-                log.error("[Service] exception occurred before trace started", e);
+                log.error("[Service] exception occurred before trace started - error={}", e.getClass().getSimpleName());
             }
             throw e;        }
     }

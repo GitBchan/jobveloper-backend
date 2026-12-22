@@ -20,6 +20,12 @@ public class InterviewQuestionService {
     private final InterviewQuestionRepository interviewQuestionRepository;
     private final InterviewSessionRepository interviewSessionRepository;
 
+    public void verifyVoiceOwner(String fileName, Long userId) {
+        if (!interviewQuestionRepository.existsByTtsFileNameAndSession_User_Id(fileName, userId)) {
+            throw new CustomException(ErrorCode.NOT_FOUND);
+        }
+    }
+
     public InterviewQuestion saveQuestion(Long sessionId, String questionText, String intentText, String ttsUrl, InterviewType type, int seq) {
         InterviewSession session = interviewSessionRepository.findById(sessionId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));

@@ -4,6 +4,7 @@
 # - 외부 유료 API(OpenAI, AWS, 사람인, CoolSMS, Kakao)는 전부 더미 키 + 127.0.0.1:9(닫힌 포트)로 돌려
 #   실수로 호출돼도 외부로 요청이 나가지 않게 한다.
 set -euo pipefail
+umask 077
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LOG_DIR="$ROOT/load-test/logs"
@@ -24,6 +25,8 @@ export AWS_REGION=ap-northeast-2
 export AWS_ENDPOINT_URL="$BLACKHOLE"
 unset AWS_PROFILE AWS_SESSION_TOKEN || true
 
+JWT_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+export JWT_SECRET
 exec java -jar "$JAR" \
   --mysql.host=127.0.0.1:13306 \
   "--mysql.database=jobveloper_lt?allowPublicKeyRetrieval=true&useSSL=false" \
@@ -41,5 +44,8 @@ exec java -jar "$JAR" \
   --coolsms.api-key=dummy \
   --coolsms.api-secret=dummy \
   --kakao.rest-api-key=dummy \
-  --jwt.secret=local-loadtest-only-jwt-signing-key-0123456789abcdef \
-  "$@" 2>&1 | tee "$LOG_DIR/app.log"
+  "$@" 2>&1 | awk '
+    /^Hibernate:/ { print "Hibernate:"; fflush(); next }
+    /Started BackendApplication/ { print "Application ready" > "/dev/stderr" }
+    /APPLICATION FAILED TO START/ { print "Application failed to start" > "/dev/stderr" }
+  ' > "$LOG_DIR/sql-count.log"

@@ -20,7 +20,6 @@ import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Recover;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -29,7 +28,6 @@ import java.util.concurrent.CompletableFuture;
 import static org.nexusscode.backend.interview.service.support.InterviewServiceUtil.*;
 
 @Service
-@Transactional
 @RequiredArgsConstructor
 @Log4j2
 public class GeneratorService {
@@ -60,7 +58,7 @@ public class GeneratorService {
 
     @Recover
     public List<InterviewQuestion> recover(EmptyGPTResponseException e, List<ResumeItem> items, int count) {
-        log.error("GPT 질문 생성 실패 - 기본 질문 반환 or null", e);
+        log.error("GPT 질문 생성 실패 - 기본 질문 반환 or null - error={}", e.getClass().getSimpleName());
         throw new CustomException(ErrorCode.GPT_RESPONSE_ERROR);
     }
 
@@ -87,7 +85,7 @@ public class GeneratorService {
 
     @Recover
     public List<InterviewQuestion> recover(EmptyGPTResponseException e, List<InterviewSessionDetailDto> responses, int count, int startSeq) {
-        log.error("GPT 질문 생성 실패 - 기본 질문 반환 or null", e);
+        log.error("GPT 질문 생성 실패 - 기본 질문 반환 or null - error={}", e.getClass().getSimpleName());
         throw new CustomException(ErrorCode.GPT_RESPONSE_ERROR);
     }
 
@@ -109,7 +107,6 @@ public class GeneratorService {
 
         try {
             Map<String, String> summayMap = gptClient.generateSummary(text, builder.toString().trim(),  buildPrompt(PromptType.SUMMARY, 0));
-            log.info(summayMap);
 
             if (summayMap == null || summayMap.isEmpty()) {
                 throw new EmptyGPTResponseException("GPT returned empty questions");
@@ -134,7 +131,7 @@ public class GeneratorService {
 
     @Recover
     public List<InterviewQuestion> recover(EmptyGPTResponseException e, List<InterviewAdviceDTO> responses) {
-        log.error("GPT 질문 생성 실패 - 기본 질문 반환 or null", e);
+        log.error("GPT 질문 생성 실패 - 기본 질문 반환 or null - error={}", e.getClass().getSimpleName());
         throw new CustomException(ErrorCode.GPT_RESPONSE_ERROR);
     }
 
@@ -145,7 +142,6 @@ public class GeneratorService {
     )
     public Map<String, String> generateAdviceFromInterviewQAndA(InterviewQuestion question) {
         String text = makeTextFromInterviewQAndA(question);
-        log.info(text);
 
         Map<String, String> result = null;
         try {
@@ -169,7 +165,7 @@ public class GeneratorService {
 
     @Recover
     public List<InterviewQuestion> recover(EmptyGPTResponseException e, InterviewQuestion question) {
-        log.error("GPT 질문 생성 실패 - 기본 질문 반환 or null", e);
+        log.error("GPT 질문 생성 실패 - 기본 질문 반환 or null - error={}", e.getClass().getSimpleName());
         throw new CustomException(ErrorCode.GPT_RESPONSE_ERROR);
     }
 

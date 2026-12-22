@@ -160,7 +160,7 @@ public class ApplicationService {
         JobApplication application = applicationRepository.findById(applicationId).orElseThrow(
             ()->new CustomException(ErrorCode.NOT_FOUND)
         );
-        if(application.getUser()!=user){
+        if (!user.getId().equals(application.getUser().getId())) {
             throw new CustomException(ErrorCode.NOT_UNAUTHORIZED_APPLICATION);
         }
         return new ApplicationResponseDto(application);
@@ -172,7 +172,7 @@ public class ApplicationService {
         JobApplication application = applicationRepository.findById(applicationId).orElseThrow(
             ()->new CustomException(ErrorCode.NOT_FOUND)
         );
-        if(application.getUser()!=user){
+        if (!user.getId().equals(application.getUser().getId())) {
             throw new CustomException(ErrorCode.NOT_UNAUTHORIZED_APPLICATION);
         }
         applicationRepository.delete(application);
@@ -224,7 +224,7 @@ public class ApplicationService {
     public void updateMemo(Long userId, Long applicationId, MemoRequestDto memoRequestDto) {
         User user = userService.findById(userId);
         JobApplication application = findById(applicationId);
-        if(application.getUser()!=user){
+        if (!user.getId().equals(application.getUser().getId())) {
             throw new CustomException(ErrorCode.NOT_UNAUTHORIZED_APPLICATION);
         }
         application.updateMemo(memoRequestDto);

@@ -34,7 +34,6 @@ public class SaraminService {
             throw new IllegalArgumentException("검색 키워드는 비어 있을 수 없습니다.");
         }
         String broadKeyword = keyword.length() >= 2 ? keyword.substring(0, 2) : keyword;
-        //log.info("[사람인 검색] 요청 keyword: '{}', broadKeyword:'{}'", keyword,broadKeyword);
 
         try {
             String apiURL = UriComponentsBuilder.fromHttpUrl(apiUrl)
@@ -63,8 +62,7 @@ public class SaraminService {
             JSONObject json = new JSONObject(rawJson);
 
             if (json.has("code") && json.getInt("code") == 4) {
-                String message = json.optString("message", "알 수 없는 오류");
-                log.error("사람인 API 오류 발생 - 코드: {}, 메시지: {}", 4, message);
+                log.error("사람인 API 오류 발생 - 코드: {}", 4);
                 throw new CustomException(ErrorCode.TOO_MANY_REQUESTS);
             }
 
@@ -73,7 +71,7 @@ public class SaraminService {
         } catch (CustomException ce) {
             throw ce;
         } catch (Exception e) {
-            log.error("사람인 API 호출 실패: {}", e.getMessage());
+            log.error("사람인 API 호출 실패: {}", e.getClass().getSimpleName());
             return List.of();
         }
     }

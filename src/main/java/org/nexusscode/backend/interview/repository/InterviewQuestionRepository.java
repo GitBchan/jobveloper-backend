@@ -12,6 +12,8 @@ import java.util.Optional;
 
 public interface InterviewQuestionRepository extends JpaRepository<InterviewQuestion, Long> {
 
+    boolean existsByTtsFileNameAndSession_User_Id(String ttsFileName, Long userId);
+
     @EntityGraph(attributePaths = "answer")
     @Query("SELECT q FROM InterviewQuestion q WHERE q.session.id = :sessionId AND q.seq = :seq")
     Optional<InterviewQuestion> findBySessionIdAndSeq(@Param("sessionId") Long sessionId, @Param("seq") int seq);

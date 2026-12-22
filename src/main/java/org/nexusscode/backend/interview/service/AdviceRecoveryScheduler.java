@@ -22,7 +22,7 @@ public class AdviceRecoveryScheduler {
                 log.info("음성 평가 재시작 복구 - {}건", count);
             }
         } catch (Exception e) {
-            log.error("음성 평가 재시작 복구 실패", e);
+            log.error("음성 평가 재시작 복구 실패 - error={}", e.getClass().getSimpleName());
         }
     }
 }

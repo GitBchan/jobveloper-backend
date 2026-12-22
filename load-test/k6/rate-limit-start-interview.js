@@ -6,6 +6,7 @@
 // - 존재하지 않는 applicationId라서 한도를 통과한 요청은 자소서 조회에서 404로 끝난다.
 //   GPT·TTS·S3까지 가지 않으므로 외부 API 호출이 없다.
 import http from 'k6/http';
+export { handleSummary } from './lib/summary.js';
 import { Counter } from 'k6/metrics';
 import { login, authHeaders, BASE_URL } from './lib/auth.js';
 

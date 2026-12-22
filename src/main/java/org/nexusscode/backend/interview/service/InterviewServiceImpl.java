@@ -32,7 +32,9 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -49,10 +51,12 @@ import java.util.concurrent.TimeUnit;
 @Log4j2
 public class InterviewServiceImpl implements InterviewService {
 
+    private final TransactionTemplate transaction;
     private final ResumeService resumeService;
     private final UserStatService userStatService;
 
     private final AwsClient awsClient;
+    private final UserRecordingPath recordingPath;
     private final GeneratorService generatorService;
     private final AwsService awsService;
 
@@ -67,37 +71,35 @@ public class InterviewServiceImpl implements InterviewService {
     private final RedisTemplate<String, Object> redisTemplate;
 
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.NEVER)
     @RateLimit(limit = 5, duration = 24, timeUnit = ChronoUnit.HOURS)
     @RedissonLock(key = "'start:' + #userId + ':' + #request.applicationId")
     public Long startInterview(InterviewStartRequest request, Long userId) {
-        // 남의 공고(자소서)로 면접을 만들지 못하게 한다. 없거나 남의 것이면 404.
-        interviewSessionService.verifyApplicationOwner(request.getApplicationId(), userId);
+        Long applicationId = request.getApplicationId();
+        List<ResumeItem> items = transaction.execute(status ->
+                List.copyOf(ownedResume(applicationId, userId).getResumeItems()));
 
-        Resume resume = resumeService.findResumeListByApplicationId(request.getApplicationId());
-        List<InterviewQuestion> questions = generateQuestionsFromResume(resume);
-
-        JobApplication application = resume.getApplication();
-        InterviewSession session = interviewSessionService.createSession(
-                application.getCompanyName() + " " + application.getJobTitle() + "면접",
-                questions,
-                application,
-                application.getUser().getId(),
-                request.getInterviewType()
-        );
-
+        List<InterviewQuestion> questions = generatorService.generateQuestionsFromResume(items, 3);
         processFirstQuestionTTS(questions.get(0), request);
 
-        registerPostCommitAsyncProcessing(session, questions.subList(1, questions.size()), request, userId);
-
-        userStatService.getUserStatAndIncrement(userId);
-
-        return session.getId();
+        return transaction.execute(status -> {
+            JobApplication application = ownedResume(applicationId, userId).getApplication();
+            InterviewSession session = interviewSessionService.createSession(
+                    application.getCompanyName() + " " + application.getJobTitle() + "면접",
+                    questions, application, userId, request.getInterviewType());
+            registerPostCommitAsyncProcessing(session, questions.subList(1, questions.size()), request);
+            userStatService.getUserStatAndIncrement(userId);
+            return session.getId();
+        });
     }
 
-    private List<InterviewQuestion> generateQuestionsFromResume(Resume resume) {
-        List<ResumeItem> items = resume.getResumeItems();
-        return generatorService.generateQuestionsFromResume(items, 3);
+    private Resume ownedResume(Long applicationId, Long userId) {
+        interviewSessionService.verifyApplicationOwner(applicationId, userId);
+        Resume resume = resumeService.findResumeListByApplicationId(applicationId);
+        if (!userId.equals(resume.getUser().getId())) {
+            throw new CustomException(ErrorCode.NOT_FOUND_RESUME);
+        }
+        return resume;
     }
 
     /**
@@ -110,11 +112,11 @@ public class InterviewServiceImpl implements InterviewService {
             String fileName = awsService.uploadTtsAudio(voiceFile);
             firstQuestion.saveTTSFileName(fileName);
         } catch (Exception e) {
-            log.warn("첫 문항 음성 준비 실패 - 음성 없이 시작합니다", e);
+            log.warn("첫 문항 음성 준비 실패 - 음성 없이 시작합니다 - error={}", e.getClass().getSimpleName());
         }
     }
 
-    private void registerPostCommitAsyncProcessing(InterviewSession session, List<InterviewQuestion> remainingQuestions, InterviewStartRequest request, Long userId) {
+    private void registerPostCommitAsyncProcessing(InterviewSession session, List<InterviewQuestion> remainingQuestions, InterviewStartRequest request) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
@@ -174,7 +176,7 @@ public class InterviewServiceImpl implements InterviewService {
                 .intentText(question.getIntentText())
                 .seq(question.getSeq())
                 .type(question.getInterviewType())
-                .ttsUrl(ttsReady ? getAIVoicePreSignUrl(question.getTtsFileName()) : null)
+                .ttsUrl(ttsReady ? signQuestionVoice(question.getTtsFileName()) : null)
                 .ttsReady(ttsReady)
                 .videoUrl(changeVoiceTypeToVideoUrl(session.getVoice()))
                 .countAll(session.getQuestionCount())
@@ -206,17 +208,19 @@ public class InterviewServiceImpl implements InterviewService {
     public Long submitAnswer(InterviewAnswerRequest request, Long userId) {
         InterviewQuestion question = findOwnedQuestion(request.getQuestionId(), userId);
 
+        String recording = recordingPath.recordingUri(userId, request.getAudioUrl());
         InterviewAnswer existing = question.getAnswer();
         if (existing != null) {
-            if (existing.getAnswerStatus() != AnswerStatus.PASS && Objects.equals(existing.getAudioUrl(), request.getAudioUrl())) {
+            if (existing.getAnswerStatus() != AnswerStatus.PASS && Objects.equals(existing.getAudioUrl(), recording)) {
                 return existing.getId();
             }
             throw new CustomException(ErrorCode.ANSWER_ALREADY_EXISTS);
         }
 
-        Long answerId = interviewAnswerService.saveAnswer(request, question);
-
-        processGenerateAdvice(request);
+        InterviewAnswerRequest answer = InterviewAnswerRequest.builder()
+                .questionId(question.getId()).audioUrl(recording).isCheated(request.getIsCheated()).build();
+        Long answerId = interviewAnswerService.saveAnswer(answer, question);
+        processGenerateAdvice(answer);
 
         return answerId;
     }
@@ -271,23 +275,32 @@ public class InterviewServiceImpl implements InterviewService {
 
 
     @Override
-    public String getUserVoicePreSignUrl(String fileName) {
-        return awsClient.generateUserVoicePresignedUrl(fileName, Duration.ofSeconds(600));
+    public String getUserVoicePreSignUrl(String fileName, Long userId) {
+        return awsClient.generateUserVoicePresignedUrl(recordingPath.key(userId, fileName), Duration.ofSeconds(600));
     }
 
     @Override
-    public String getAIVoicePreSignUrl(String fileName) {
+    public String getAIVoicePreSignUrl(String fileName, Long userId) {
+        interviewQuestionService.verifyVoiceOwner(fileName, userId);
+        return signQuestionVoice(fileName);
+    }
+
+    private String signQuestionVoice(String fileName) {
         return awsClient.generateAIVoicePresignedUrl(fileName, Duration.ofSeconds(600));
     }
 
     @Override
     public String getAIVideoPreSignUrl(String fileName) {
+        if (java.util.Arrays.stream(GptVoice.values())
+                .noneMatch(voice -> (voice.getVoiceId() + "_video.mp4").equals(fileName))) {
+            throw new CustomException(ErrorCode.NOT_FOUND);
+        }
         return awsClient.generateAIVideoPresignedUrl(fileName, Duration.ofSeconds(600));
     }
 
     @Override
-    public String getUserVoicePutPreSignUrl(String fileName) {
-        return awsClient.generateUserVoicePutPresignURL(fileName, Duration.ofSeconds(600));
+    public String getUserVoicePutPreSignUrl(String fileName, Long userId) {
+        return awsClient.generateUserVoicePutPresignURL(recordingPath.key(userId, fileName), Duration.ofSeconds(600));
     }
 
     /**

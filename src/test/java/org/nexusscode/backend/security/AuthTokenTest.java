@@ -64,7 +64,12 @@ class AuthTokenTest extends IntegrationTestSupport {
     }
 
     private String expiredToken(TestUser user) {
+        return expiredToken(user, "access");
+    }
+
+    private String expiredToken(TestUser user, String purpose) {
         Map<String, Object> claims = new HashMap<>(user.principal().getClaims());
+        claims.put("token_use", purpose);
         Instant past = Instant.now().minus(Duration.ofHours(2));
         return Jwts.builder().setClaims(claims)
                 .setIssuedAt(Date.from(past)).setExpiration(Date.from(past.plus(Duration.ofMinutes(10))))
@@ -85,6 +90,19 @@ class AuthTokenTest extends IntegrationTestSupport {
     }
 
     @Test
+    void tokensAreBoundToPurposeAndAccount() throws Exception {
+        TestUser user = createUser("purpose");
+        Login login = login(user.email(), PASSWORD);
+        TestUser other = createUser("different");
+        assertThat(callProtected(user, login.refreshToken())).isEqualTo(401);
+        assertThat(refresh(accessTokenFor(other), login.refreshToken()).getStatus()).isEqualTo(401);
+        assertThat(refresh(expiredToken(other), login.refreshToken()).getStatus()).isEqualTo(401);
+        assertThat(refresh("invalid", login.refreshToken()).getStatus()).isEqualTo(400);
+        assertThat(refresh(login.refreshToken(), login.refreshToken()).getStatus()).isEqualTo(401);
+        assertThat(refresh(login.accessToken(), login.refreshToken()).getStatus()).isEqualTo(200);
+    }
+
+    @Test
     @DisplayName("로그인 토큰에 password 가 없어도 보호된 API 가 동작하고, 로그에 해시·토큰·claims 가 남지 않는다")
     void tokenHasNoPasswordAndLogsAreClean(CapturedOutput output) throws Exception {
         TestUser user = createUser("auth");
@@ -98,6 +116,7 @@ class AuthTokenTest extends IntegrationTestSupport {
 
         String passwordHash = jdbc.queryForObject("SELECT password FROM user WHERE id = ?", String.class, user.id());
         assertThat(output.getAll())
+                .doesNotContain(user.email(), PASSWORD)
                 .doesNotContain(passwordHash)
                 .doesNotContain(login.accessToken())
                 .doesNotContain(login.refreshToken())
@@ -176,7 +195,7 @@ class AuthTokenTest extends IntegrationTestSupport {
     @DisplayName("만료된 갱신 토큰은 401")
     void expiredRefreshRejected() throws Exception {
         TestUser user = createUser("auth");
-        String expiredRefresh = expiredToken(user);
+        String expiredRefresh = expiredToken(user, "refresh");
         refreshTokenRepository.saveRefreshToken(user.id().toString(), expiredRefresh, Duration.ofMinutes(5));
         assertThat(refresh(expiredToken(user), expiredRefresh).getStatus()).isEqualTo(401);
     }

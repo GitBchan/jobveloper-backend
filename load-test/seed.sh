@@ -4,6 +4,7 @@
 # - 공고/자소서: 공고 생성 API는 사람인 API를 호출하므로 SQL로 직접 넣는다.
 # 사용법: ./load-test/seed.sh [공고 수, 기본 200]
 set -euo pipefail
+umask 077
 
 BASE_URL="${BASE_URL:-http://localhost:8080}"
 APP_COUNT="${1:-200}"
@@ -17,11 +18,11 @@ signup() {
 }
 
 for u in "lt-a@example.com:userA" "lt-b@example.com:userB"; do
-  echo "signup ${u%%:*} -> $(signup "${u%%:*}" "${u##*:}") (400 = 이미 있음)"
+  echo "signup ${u##*:} -> $(signup "${u%%:*}" "${u##*:}") (400 = 이미 있음)"
 done
 
 USER_A_ID="$("${MYSQL[@]}" -e "SELECT id FROM user WHERE email='lt-a@example.com'" 2>/dev/null)"
-echo "userA id=$USER_A_ID"
+[[ "$USER_A_ID" =~ ^[0-9]+$ ]] || { echo "Missing seed user" >&2; exit 1; }
 
 # 실패를 숨기지 않는다(비밀번호 경고만 거른다). 재현 스크립트가 만든 면접 데이터가 공고를 참조하므로 먼저 지운다.
 "${MYSQL[@]}" 2> >(grep -v "Using a password" >&2) <<SQL

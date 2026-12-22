@@ -25,7 +25,7 @@ public class LoginFailureHandler implements AuthenticationFailureHandler {
                                         HttpServletResponse response,
                                         AuthenticationException exception) throws IOException {
 
-        log.warn("로그인 실패: {}", exception.getMessage());
+        log.warn("로그인 실패: {}", exception.getClass().getSimpleName());
 
         CommonErrorResponse errorResponse = CommonErrorResponse.builder()
                 .message("아이디 또는 비밀번호가 올바르지 않습니다.")

@@ -189,7 +189,7 @@ public class UserService {
             log.warn("카카오 사용자 정보 요청 거절 - status: {}", e.getStatusCode());
             throw new CustomException(ErrorCode.KAKAO_AUTH_FAILED);
         } catch (RestClientException e) {
-            log.error("카카오 사용자 정보 요청 실패", e);
+            log.error("카카오 사용자 정보 요청 실패 - error={}", e.getClass().getSimpleName());
             throw new CustomException(ErrorCode.KAKAO_USER_FETCH_FAILED);
         }
 
@@ -236,7 +236,7 @@ public class UserService {
             log.warn("카카오 토큰 발급 거절 - status: {}", e.getStatusCode());
             throw new CustomException(ErrorCode.KAKAO_AUTH_FAILED);
         } catch (RestClientException e) {
-            log.error("카카오 토큰 발급 요청 실패", e);
+            log.error("카카오 토큰 발급 요청 실패 - error={}", e.getClass().getSimpleName());
             throw new CustomException(ErrorCode.KAKAO_USER_FETCH_FAILED);
         }
 

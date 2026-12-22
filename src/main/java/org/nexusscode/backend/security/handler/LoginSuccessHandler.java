@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
 import org.nexusscode.backend.security.dto.TokenResponseDTO;
 import org.nexusscode.backend.security.jwt.JWTProvider;
 import org.nexusscode.backend.security.repository.RedisRefreshTokenRepository;
@@ -18,7 +17,6 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.Map;
 
-@Log4j2
 @Component
 @RequiredArgsConstructor
 public class LoginSuccessHandler implements AuthenticationSuccessHandler {
@@ -31,10 +29,6 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
     public void onAuthenticationSuccess(HttpServletRequest request,
                                         HttpServletResponse response,
                                         Authentication authentication) throws IOException {
-
-        log.info("--------------------------------------------- ");
-        log.info(authentication.getName());
-        log.info("--------------------------------------------- ");
 
         UserDTO memberDTO = (UserDTO) authentication.getPrincipal();
         Map<String, Object> claims = memberDTO.getClaims();

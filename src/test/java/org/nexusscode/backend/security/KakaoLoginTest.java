@@ -118,7 +118,7 @@ class KakaoLoginTest extends IntegrationTestSupport {
         assertThat(user.get("social")).isEqualTo(true);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user WHERE email = ?", Integer.class, id + "@kakao.test")).isEqualTo(1);
 
-        assertThat(jwtProvider.validateToken(accessToken)).doesNotContainKey("password").containsEntry("social", true);
+        assertThat(jwtProvider.validateAccessToken(accessToken)).doesNotContainKey("password").containsEntry("social", true);
         assertThat(first.getResponse().getHeader("Set-Cookie")).startsWith("refreshToken=");
         assertThat(redisTemplate.hasKey("refresh:" + userId)).as("갱신 토큰 Redis 저장").isTrue();
 

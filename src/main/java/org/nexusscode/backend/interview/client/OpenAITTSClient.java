@@ -34,7 +34,7 @@ public class OpenAITTSClient {
                 .bodyToMono(byte[].class)
                 .retryWhen(Retry.backoff(3, Duration.ofSeconds(1)))
                 .onErrorMap(e -> {
-                    log.error(e.getMessage(), e);
+                    log.error("TTS 요청 실패 - error={}", e.getClass().getSimpleName());
                     throw new CustomException(ErrorCode.TTS_FAILED);
                 })
                 .toFuture();
@@ -44,7 +44,7 @@ public class OpenAITTSClient {
         try {
             return textToSpeechAsync(text, voice).get();
         } catch (InterruptedException | ExecutionException e) {
-            log.error("TTS 동기 호출 실패", e);
+            log.error("TTS 동기 호출 실패 - error={}", e.getClass().getSimpleName());
             throw new CustomException(ErrorCode.TTS_FAILED);
         }
     }
